@@ -1,0 +1,180 @@
+@import url("./diningos-tokens.css");
+@import url("./diningos-layout.css");
+@import url("./diningos-components.css");
+@import url("./diningos-pages.css");
+
+body.login-page {
+    min-height: 100vh;
+    background:
+        linear-gradient(rgba(32, 34, 32, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(32, 34, 32, 0.035) 1px, transparent 1px),
+        var(--dos-ivory);
+    background-size: 32px 32px;
+}
+
+.login-shell {
+    width: min(980px, 100%);
+    min-height: 620px;
+    background: var(--dos-surface);
+    border: 1px solid var(--dos-border);
+    border-radius: var(--dos-radius-lg);
+    box-shadow: var(--dos-shadow-md);
+}
+
+.login-intro {
+    background: #202220;
+    color: #fff;
+}
+
+.login-intro .eyebrow,
+.login-intro h1,
+.login-intro p {
+    color: #fff;
+}
+
+.brand-mark {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 17px;
+    font-weight: 800;
+}
+
+.brand-icon {
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    border: 1px solid currentColor;
+    border-radius: var(--dos-radius-sm);
+}
+
+.login-page .eyebrow {
+    color: var(--dos-muted);
+    font-size: 10px;
+    font-weight: 780;
+    letter-spacing: 0.12em;
+}
+
+.login-page .form-control-lg {
+    min-height: 48px;
+    border-color: var(--dos-border-strong);
+    border-radius: var(--dos-radius-sm);
+    font-size: 14px;
+}
+
+.login-page .form-control:focus {
+    border-color: #777b75;
+    box-shadow: 0 0 0 3px rgba(45, 48, 45, 0.08);
+}
+
+.login-page .btn-primary {
+    min-height: 48px;
+    border-color: var(--dos-accent);
+    background: var(--dos-accent);
+    border-radius: var(--dos-radius-sm);
+    font-size: 13px;
+    font-weight: 750;
+}
+
+.login-page .btn-primary:hover,
+.login-page .btn-primary:focus {
+    border-color: var(--dos-accent-hover);
+    background: var(--dos-accent-hover);
+}
+
+.dos-auth-state {
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    background: var(--dos-ivory);
+    padding: 24px;
+}
+
+.dos-auth-card {
+    width: min(440px, 100%);
+}
+
+.sidebar,
+.dos-app .sidebar {
+    background: #202220 !important;
+    border-right: 1px solid #303330;
+}
+
+.sidebar .nav-link,
+.dos-app .sidebar .nav-link {
+    color: #c3c7c2;
+}
+
+.sidebar .nav-link:hover,
+.sidebar .nav-link.active,
+.dos-app .sidebar .nav-link:hover,
+.dos-app .sidebar .nav-link.active {
+    background: #303330 !important;
+    color: #fff !important;
+}
+
+.sidebar .nav-link.active,
+.dos-app .sidebar .nav-link.active {
+    border-left: 2px solid #fff !important;
+}
+
+.brand span,
+.brand > span,
+.dos-app .brand span {
+    color: #fff;
+}
+
+.metric-icon,
+.menu-placeholder {
+    background: #f1f2ef !important;
+    color: #555a54 !important;
+}
+
+.mode-btn.active,
+.category-btn.active {
+    border-color: #343734 !important;
+    background: #303330 !important;
+    color: #fff !important;
+}
+
+.primary-btn {
+    background: #252725 !important;
+}
+
+.primary-btn:hover {
+    background: #111211 !important;
+}
+
+body.bg-light,
+body.dos-app {
+    background: var(--dos-ivory) !important;
+}
+
+.navbar.bg-dark {
+    background: #202220 !important;
+}
+
+.btn-primary,
+.btn-primary:focus,
+.btn-primary:hover {
+    border-color: #252725 !important;
+    background: #252725 !important;
+}
+
+.btn-outline-primary {
+    border-color: #d7d9d3 !important;
+    color: #2d302d !important;
+}
+
+.btn-outline-primary:hover {
+    border-color: #252725 !important;
+    background: #252725 !important;
+    color: #fff !important;
+}
+
+.card,
+.panel,
+.metric-card {
+    border-radius: var(--dos-radius-md) !important;
+}

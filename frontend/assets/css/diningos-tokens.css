@@ -1,0 +1,38 @@
+:root {
+    --dos-ivory: #f7f7f4;
+    --dos-surface: #ffffff;
+    --dos-surface-muted: #fafaf8;
+    --dos-charcoal: #202220;
+    --dos-text: #2d302d;
+    --dos-muted: #747873;
+    --dos-subtle: #9a9e99;
+    --dos-border: #e6e7e2;
+    --dos-border-strong: #d7d9d3;
+    --dos-accent: #252725;
+    --dos-accent-hover: #111211;
+    --dos-success: #397a52;
+    --dos-warning: #9a7427;
+    --dos-danger: #a84a43;
+    --dos-info: #587080;
+
+    --dos-font-sans: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont,
+        "Segoe UI", sans-serif;
+    --dos-font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    --dos-sidebar-width: 250px;
+    --dos-header-height: 72px;
+
+    --dos-space-1: 4px;
+    --dos-space-2: 8px;
+    --dos-space-3: 12px;
+    --dos-space-4: 16px;
+    --dos-space-5: 20px;
+    --dos-space-6: 24px;
+    --dos-space-8: 32px;
+    --dos-space-10: 40px;
+
+    --dos-radius-sm: 6px;
+    --dos-radius-md: 10px;
+    --dos-radius-lg: 14px;
+    --dos-shadow-sm: 0 1px 2px rgba(25, 27, 25, 0.04);
+    --dos-shadow-md: 0 8px 24px rgba(25, 27, 25, 0.07);
+}

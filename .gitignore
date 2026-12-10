@@ -1,0 +1,18 @@
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# macOS
+.DS_Store
+
+# Java build files
+*.class
+backend/out/
+
+# Logs and temporary files
+*.log
+
+# IDE
+.idea/
+.vscode/

@@ -1,0 +1,243 @@
+@import url("./diningos-tokens.css");
+
+.dos-panel,
+.dos-card {
+    background: var(--dos-surface);
+    border: 1px solid var(--dos-border);
+    border-radius: var(--dos-radius-md);
+    box-shadow: var(--dos-shadow-sm);
+}
+
+.dos-panel {
+    padding: var(--dos-space-6);
+}
+
+.dos-card {
+    padding: var(--dos-space-5);
+}
+
+.dos-btn {
+    min-height: 38px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: 1px solid var(--dos-border-strong);
+    border-radius: var(--dos-radius-sm);
+    background: var(--dos-surface);
+    color: var(--dos-text);
+    padding: 8px 13px;
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+    transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
+}
+
+.dos-btn:hover {
+    border-color: #bcc0b8;
+    background: var(--dos-surface-muted);
+    color: var(--dos-charcoal);
+}
+
+.dos-btn-primary {
+    border-color: var(--dos-accent);
+    background: var(--dos-accent);
+    color: #ffffff;
+}
+
+.dos-btn-primary:hover {
+    border-color: var(--dos-accent-hover);
+    background: var(--dos-accent-hover);
+    color: #ffffff;
+}
+
+.dos-btn-danger {
+    border-color: #debeb9;
+    color: var(--dos-danger);
+}
+
+.dos-field,
+.dos-select,
+.dos-search {
+    min-height: 40px;
+    width: 100%;
+    border: 1px solid var(--dos-border-strong);
+    border-radius: var(--dos-radius-sm);
+    background: var(--dos-surface);
+    color: var(--dos-text);
+    padding: 9px 11px;
+    font-size: 13px;
+    outline: none;
+}
+
+.dos-field:focus,
+.dos-select:focus,
+.dos-search:focus {
+    border-color: #888d86;
+    box-shadow: 0 0 0 3px rgba(45, 48, 45, 0.08);
+}
+
+.dos-label {
+    display: block;
+    margin-bottom: 7px;
+    color: var(--dos-text);
+    font-size: 12px;
+    font-weight: 720;
+}
+
+.dos-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.dos-table th,
+.dos-table td {
+    padding: 13px 12px;
+    border-bottom: 1px solid var(--dos-border);
+    text-align: left;
+    vertical-align: middle;
+}
+
+.dos-table th {
+    color: var(--dos-muted);
+    font-size: 10px;
+    font-weight: 760;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.dos-table td {
+    font-size: 13px;
+}
+
+.dos-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.dos-badge {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    border: 1px solid var(--dos-border);
+    border-radius: 999px;
+    background: var(--dos-surface-muted);
+    color: var(--dos-muted);
+    padding: 3px 8px;
+    font-size: 11px;
+    font-weight: 720;
+    white-space: nowrap;
+}
+
+.dos-badge-success {
+    border-color: #cde0d3;
+    background: #eff6f1;
+    color: var(--dos-success);
+}
+
+.dos-badge-warning {
+    border-color: #e4d7b7;
+    background: #faf6eb;
+    color: var(--dos-warning);
+}
+
+.dos-badge-danger {
+    border-color: #e3cac6;
+    background: #faf1ef;
+    color: var(--dos-danger);
+}
+
+.dos-badge-neutral {
+    border-color: var(--dos-border);
+    background: #f3f4f1;
+    color: #656963;
+}
+
+.dos-empty {
+    min-height: 180px;
+    display: grid;
+    place-items: center;
+    color: var(--dos-muted);
+    text-align: center;
+}
+
+.dos-loading {
+    min-height: 120px;
+    display: grid;
+    place-items: center;
+    color: var(--dos-muted);
+}
+
+.dos-toast-region {
+    position: fixed;
+    right: var(--dos-space-5);
+    bottom: var(--dos-space-5);
+    z-index: 1080;
+    width: min(360px, calc(100vw - 40px));
+}
+
+.dos-toast {
+    margin-top: var(--dos-space-2);
+    border: 1px solid var(--dos-border);
+    border-left: 3px solid var(--dos-accent);
+    border-radius: var(--dos-radius-sm);
+    background: var(--dos-surface);
+    box-shadow: var(--dos-shadow-md);
+    color: var(--dos-text);
+    padding: 12px 14px;
+    font-size: 13px;
+}
+
+.dos-toast-danger {
+    border-left-color: var(--dos-danger);
+}
+
+.dos-toast-success {
+    border-left-color: var(--dos-success);
+}
+
+.dos-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1060;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: var(--dos-space-5);
+    background: rgba(22, 24, 22, 0.38);
+}
+
+.dos-modal-backdrop.is-open {
+    display: flex;
+}
+
+.dos-modal {
+    width: min(560px, 100%);
+    max-height: calc(100vh - 40px);
+    overflow-y: auto;
+    border: 1px solid var(--dos-border);
+    border-radius: var(--dos-radius-md);
+    background: var(--dos-surface);
+    box-shadow: var(--dos-shadow-md);
+}
+
+.dos-modal-header,
+.dos-modal-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--dos-space-3);
+    padding: var(--dos-space-5) var(--dos-space-6);
+}
+
+.dos-modal-header {
+    border-bottom: 1px solid var(--dos-border);
+}
+
+.dos-modal-footer {
+    justify-content: flex-end;
+    border-top: 1px solid var(--dos-border);
+}
+
+.dos-modal-body {
+    padding: var(--dos-space-6);
+}
