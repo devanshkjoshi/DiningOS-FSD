@@ -53,7 +53,7 @@ public final class Phase0IntegrationTests {
             run("configuration isolation", Phase0IntegrationTests::testConfiguration);
             run("rate limit cooldown and reset", Phase0IntegrationTests::testRateLimiter);
             run("health and exact routes", Phase0IntegrationTests::testHealthAndRoutes);
-            run("migration integrity and idempotence", Phase0IntegrationTests::testMigrationIntegrity);
+            run("schema readiness integrity", Phase0IntegrationTests::testSchemaReadinessIntegrity);
             run("authentication and cookie session", Phase0IntegrationTests::testAuthentication);
             run("password-change enforcement", Phase0IntegrationTests::testPasswordChangeGate);
             run("dashboard role and tenant isolation", Phase0IntegrationTests::testDashboard);
@@ -235,43 +235,13 @@ public final class Phase0IntegrationTests {
             "successful login should clear tracked failures");
     }
 
-    private static void testMigrationIntegrity() throws Exception {
-        MigrationRunner.applyMigrations();
-        check(queryLong("SELECT COUNT(*) FROM schema_migrations WHERE version>?",
-            0L) == 1,
-            "migration runner did not keep a single V1 record");
-        String checksum = queryString(
-            "SELECT checksum FROM schema_migrations WHERE version=?",
-            1L
-        );
-        try {
-            updateMigrationChecksum("0".repeat(64));
-            boolean rejected = false;
-            try {
-                MigrationRunner.applyMigrations();
-            } catch (IllegalStateException expected) {
-                rejected = true;
-            }
-            check(rejected, "migration runner accepted a changed applied checksum");
-        } finally {
-            updateMigrationChecksum(checksum);
-        }
-        MigrationRunner.applyMigrations();
-        check(queryLong("SELECT COUNT(*) FROM schema_migrations WHERE version>?",
-            0L) == 1,
-            "reapplying V1 duplicated migration history");
-    }
-
-    private static void updateMigrationChecksum(String checksum) throws SQLException {
-        try (Connection connection = Database.getConnection();
-             PreparedStatement statement = connection.prepareStatement(
-                 "UPDATE schema_migrations SET checksum=? WHERE version=1"
-             )) {
-            statement.setString(1, checksum);
-            if (statement.executeUpdate() != 1) {
-                throw new SQLException("Could not update isolated migration test fixture.");
-            }
-        }
+    private static void testSchemaReadinessIntegrity() throws Exception {
+        Database.verifyConnection();
+        Database.verifySchemaReadiness();
+        check(queryLong("SELECT COUNT(*) FROM roles WHERE id > ?", 0L) >= 4,
+            "roles seed data missing");
+        check(queryLong("SELECT COUNT(*) FROM permissions WHERE id > ?", 0L) >= 18,
+            "permissions seed data missing");
     }
 
     private static void testHealthAndRoutes() throws Exception {

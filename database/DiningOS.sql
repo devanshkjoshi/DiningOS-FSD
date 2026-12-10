@@ -1,10 +1,8 @@
 -- ============================================================================
--- DiningOS Consolidated Fresh-Install Schema (V1 + V2 + V3 + V4)
+-- DiningOS Authoritative Database Schema
 -- Target: MariaDB (XAMPP / phpMyAdmin compatible, InnoDB, utf8mb4_unicode_ci)
--- Purpose: Clean standalone installation into a newly created empty database.
--- Note: Preserves V1 baseline, V2 platform expansion, V3 integrity/security,
---       and V4 unified dining sessions / consolidated billing updates without
---       dummy tenant data or altering V1/V2/V3/V4 migration files.
+-- Purpose: Complete standalone schema & seed data for direct import into an
+--          empty MariaDB database.
 -- ============================================================================
 
 SET NAMES utf8mb4;
@@ -974,18 +972,7 @@ CREATE TABLE `platform_settings` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
--- 7. MigrationRunner Schema Tracking Table
--- ----------------------------------------------------------------------------
-
-CREATE TABLE `schema_migrations` (
-  `version` bigint(20) unsigned NOT NULL PRIMARY KEY,
-  `description` varchar(255) NOT NULL,
-  `checksum` char(64) NOT NULL,
-  `applied_at` timestamp NOT NULL DEFAULT current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- ----------------------------------------------------------------------------
--- 8. Required Seed Data (Roles, Permissions, Grants, Plans, Settings, Tracking)
+-- 7. Required Seed Data (Roles, Permissions, Grants, Plans, Settings)
 -- ----------------------------------------------------------------------------
 
 INSERT INTO `roles` (`id`, `name`, `description`) VALUES
@@ -1035,13 +1022,5 @@ INSERT INTO `platform_settings` (`setting_group`, `settings_json`) VALUES
 ('general', '{"platformName":"DiningOS","supportEmail":"support@diningos.local","defaultCurrency":"INR","defaultTimezone":"Asia/Kolkata","taxRegistrationName":"DiningOS Platform","billingContact":"billing@diningos.local","defaultTrialDays":15,"gracePeriodDays":7,"businessAddress":"","legalEntityName":"DiningOS Technologies"}'),
 ('branding', '{"platformName":"DiningOS","primaryColour":"#252725","accentColour":"#9a7427","loginHeadline":"Platform operations","loginDescription":"Manage your DiningOS restaurant network.","logoPath":"","emailFromName":"DiningOS Platform","emailReplyTo":"no-reply@diningos.local","emailFooter":"DiningOS Platform"}'),
 ('system', '{"maintenanceMode":false,"allowNewRegistrations":true,"enforceTwoFactor":false,"superAdminSessionMinutes":240,"idleTimeoutMinutes":30,"failedLoginLimit":5,"auditRetentionDays":365,"backupFrequency":"daily","maintenanceMessage":"DiningOS platform maintenance is in progress."}');
-
--- Register exact MigrationRunner V1, V2, V3 and V4 checksums so MigrationRunner treats
--- this clean-install schema as up-to-date and allows seamless future V5+ upgrades.
-INSERT INTO `schema_migrations` (`version`, `description`, `checksum`) VALUES
-(1, 'baseline', '72436d4595d55de98ddd1c957d488dcbd186917029b8888a40f64bbf42361beb'),
-(2, 'complete platform schema', '1ad01ce8479db87ac7dae23bd9d55f933dc054d9d0ce5c5aee9e1186abc95781'),
-(3, 'integrity and security fixes', '19740d9bd3caa8f5ef3a84fc22ab712a5fe8362d03782750e89a671fb64d90a3'),
-(4, 'unified dining sessions', '7c3bf00ef0d76488052f6e380fe80100b58526725b6f3717bf05cedce4401145');
 
 SET FOREIGN_KEY_CHECKS = 1;

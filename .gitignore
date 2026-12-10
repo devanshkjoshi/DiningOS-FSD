@@ -1,18 +1,24 @@
-# Environment secrets
+# Environment secrets and local overrides
 .env
 .env.*
 !.env.example
+!backend/.env.example
 
-# macOS
+# OS metadata
 .DS_Store
+Thumbs.db
 
-# Java build files
+# Java build output
 *.class
 backend/out/
 
-# Logs and temporary files
+# Logs, local backups, and user uploads
 *.log
+*.bak
+*.sql.gz
+uploads/
+!database/DiningOS.sql
 
-# IDE
+# IDE metadata
 .idea/
 .vscode/

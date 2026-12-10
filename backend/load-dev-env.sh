@@ -1,4 +1,4 @@
-# Shared helper sourced by run.sh, seed-super-admin.sh, and migrate.sh.
+# Shared helper sourced by run.sh and seed-super-admin.sh.
 # Loads backend/.env only when DININGOS_ENV is development (default) and never
 # overrides environment variables already exported in the caller's shell.
 if [ "${DININGOS_ENV:-development}" = "development" ] && [ -f ".env" ]; then

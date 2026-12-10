@@ -10,7 +10,6 @@ fi
 
 mkdir -p out
 javac -cp "$JAR" -d out src/diningos/*.java tests/diningos/*.java
-java -ea -cp "out:$JAR" diningos.MigrationRunnerTests
 
 if [ "${DININGOS_ENV:-}" != "test" ]; then
   echo "Set DININGOS_ENV=test before running the backend integration tests." >&2

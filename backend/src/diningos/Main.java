@@ -22,11 +22,12 @@ public class Main {
         int removedSessions;
         try {
             Database.verifyConnection();
+            Database.verifySchemaReadiness();
             removedSessions = Database.cleanupExpiredSessions();
         } catch (Exception e) {
             AppLog.startupError("startup.database.failed", e);
             System.err.println(
-                "Startup failed: database readiness could not be verified."
+                "Startup failed: database readiness could not be verified (" + e.getMessage() + ")."
             );
             System.exit(1);
             return;

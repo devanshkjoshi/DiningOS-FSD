@@ -4,8 +4,21 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 public final class Database {
+    private static final List<String> REQUIRED_TABLES = List.of(
+        "roles", "permissions", "role_permissions",
+        "restaurants", "restaurant_settings", "branches",
+        "users", "user_sessions",
+        "dining_tables", "dining_sessions", "reservations", "customers",
+        "categories", "menu_items", "menu_item_modifiers",
+        "qr_codes", "qr_otp_challenges", "qr_customer_sessions",
+        "orders", "order_items", "order_item_modifiers", "order_status_history",
+        "invoices", "invoice_orders", "invoice_items", "payments"
+    );
     private static volatile ConnectionPool pool;
 
     @FunctionalInterface
@@ -58,6 +71,22 @@ public final class Database {
         }
     }
 
+    public static void main(String[] args) throws Exception {
+        if (args.length == 1 && "--check-readiness".equals(args[0])) {
+            try {
+                verifyConnection();
+                verifySchemaReadiness();
+                System.out.println("Database connectivity and schema readiness verified.");
+            } catch (Exception e) {
+                System.err.println("Database check failed: " + e.getMessage());
+                System.exit(1);
+            }
+            return;
+        }
+        System.err.println("Usage: java diningos.Database --check-readiness");
+        System.exit(2);
+    }
+
     static void verifyConnection() throws SQLException {
         try (Connection connection = getConnection();
              PreparedStatement statement = connection.prepareStatement("SELECT 1");
@@ -65,6 +94,40 @@ public final class Database {
             if (!result.next() || result.getInt(1) != 1) {
                 throw new SQLException("Database readiness query failed.");
             }
+        }
+    }
+
+    static void verifySchemaReadiness() throws SQLException {
+        try (Connection connection = getConnection()) {
+            Set<String> present = new HashSet<>();
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "SELECT TABLE_NAME FROM information_schema.TABLES "
+                        + "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE'");
+                 ResultSet result = statement.executeQuery()) {
+                while (result.next()) {
+                    present.add(result.getString(1).toLowerCase(java.util.Locale.ROOT));
+                }
+            }
+            for (String required : REQUIRED_TABLES) {
+                if (!present.contains(required)) {
+                    throw new SQLException(
+                        "Required table '" + required + "' is missing. Import database/DiningOS.sql first."
+                    );
+                }
+            }
+            if (scalarCount(connection, "SELECT COUNT(*) FROM roles") < 4
+                    || scalarCount(connection, "SELECT COUNT(*) FROM permissions") < 18) {
+                throw new SQLException(
+                    "Required RBAC role/permission seeds are missing. Import database/DiningOS.sql first."
+                );
+            }
+        }
+    }
+
+    private static long scalarCount(Connection c, String sql) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            return rs.next() ? rs.getLong(1) : 0L;
         }
     }
 
@@ -78,8 +141,6 @@ public final class Database {
             try (PreparedStatement qrCleanup = connection.prepareStatement(
                     "DELETE FROM qr_customer_sessions WHERE expires_at < NOW()")) {
                 qrCleanup.executeUpdate();
-            } catch (SQLException ignored) {
-                // V2 table may not exist prior to migration
             }
             return removed;
         }
