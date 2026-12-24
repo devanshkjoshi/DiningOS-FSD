@@ -2,13 +2,12 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-if [ -f "load-dev-env.sh" ]; then
-  # shellcheck disable=SC1091
-  . ./load-dev-env.sh
+JAR=$(find lib -maxdepth 1 -name 'mariadb-java-client-*.jar' -print -quit)
+if [ -z "$JAR" ]; then
+  echo "MariaDB JDBC driver missing in backend/lib/" >&2
+  exit 1
 fi
 
-./build.sh
-
-JAR=$(find lib -maxdepth 1 -name 'mariadb-java-client-*.jar' -print -quit)
-java -cp "out:$JAR" diningos.Database --check-readiness
-java -cp "out:$JAR" diningos.SeedSuperAdmin
+mkdir -p out
+javac -cp "$JAR" -d out java/JdbcConnector.java
+exec node src/seed-super-admin.js

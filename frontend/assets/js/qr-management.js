@@ -1,24 +1,11 @@
 (function () {
     "use strict";
 
-    const qrRepo = () => window.DiningOSRepositories.qrCodes;
-    const settingsRepo = () => window.DiningOSRepositories.settings;
+    const repository = window.DiningOSQRRepository;
     const shell = window.DiningOSModuleShell;
     const assets = new Map();
     const selected = new Set();
     let codes = [];
-    let currentRestaurant = { name: "DiningOS Restaurant", status: "active" };
-    let publicUrlConfig = { publicBaseUrl: "", publicUrlConfigured: false, detectedLanIp: "" };
-
-    function isLoopbackHost(hostname) {
-        const host = String(hostname || "").trim().toLowerCase().replace(/^\[|\]$/g, "").replace(/\.+$/, "");
-        if (!host) return true;
-        if (host === "localhost" || host.endsWith(".localhost") || host === "localhost.localdomain"
-                || host === "0.0.0.0" || host === "::1" || host === "127.0.0.1") {
-            return true;
-        }
-        return /^127\./.test(host);
-    }
 
     function escapeHTML(value) {
         return String(value ?? "").replace(/[&<>"']/g, character => ({
@@ -32,73 +19,7 @@
     }
 
     function restaurant() {
-        return currentRestaurant;
-    }
-
-    function resolveFrontendOverrideBase() {
-        const meta = document.querySelector('meta[name="diningos-public-base"]')?.content || "";
-        const raw = String(window.DININGOS_PUBLIC_BASE || meta || "").trim().replace(/\/+$/, "");
-        if (!raw) return "";
-        try {
-            const parsed = new URL(raw);
-            if (isLoopbackHost(parsed.hostname)) return "";
-            return raw;
-        } catch (ignored) {
-            return "";
-        }
-    }
-
-    function buildUrlFromBase(baseUrl, token) {
-        const clean = String(baseUrl || "").trim().replace(/\/+$/, "");
-        if (!clean) return "";
-        const url = clean.toLowerCase().endsWith("/qr-menu.html")
-            ? new URL(clean)
-            : new URL(`${clean}/qr-menu.html`);
-        if (isLoopbackHost(url.hostname)) return "";
-        url.search = "";
-        url.searchParams.set("token", token || "");
-        return url.toString();
-    }
-
-    function resolvedDisplayBaseUrl() {
-        const override = resolveFrontendOverrideBase();
-        if (override) return override;
-        if (publicUrlConfig.publicBaseUrl) return publicUrlConfig.publicBaseUrl;
-        const pageUrl = new URL("qr-menu.html", window.location.href);
-        if (!isLoopbackHost(pageUrl.hostname)) {
-            return pageUrl.href.replace(/\/qr-menu\.html.*$/, "");
-        }
-        if (publicUrlConfig.detectedLanIp) {
-            pageUrl.hostname = publicUrlConfig.detectedLanIp;
-            return pageUrl.href.replace(/\/qr-menu\.html.*$/, "");
-        }
-        return "";
-    }
-
-    function buildPublicUrl(code) {
-        const token = code?.token || "";
-        const override = resolveFrontendOverrideBase();
-        if (override) {
-            return buildUrlFromBase(override, token);
-        }
-        if (code?.publicUrl) {
-            try {
-                const backendUrl = new URL(code.publicUrl);
-                if (!isLoopbackHost(backendUrl.hostname)) {
-                    return backendUrl.toString();
-                }
-            } catch (ignored) {}
-        }
-        const url = new URL("qr-menu.html", window.location.href);
-        if (isLoopbackHost(url.hostname)) {
-            if (!publicUrlConfig.detectedLanIp) {
-                return "";
-            }
-            url.hostname = publicUrlConfig.detectedLanIp;
-        }
-        url.search = "";
-        url.searchParams.set("token", token);
-        return url.toString();
+        return window.DiningOSMockData.load().restaurant;
     }
 
     function codeTitle(code) {
@@ -119,25 +40,10 @@
         if (typeof window.qrcode !== "function") {
             throw new Error("The QR generator library could not be loaded. Check the connection and reload this page.");
         }
-        const [qrRes, settingsRes] = await Promise.all([
-            qrRepo().list(),
-            settingsRepo().get().catch(() => ({ restaurant: currentRestaurant }))
-        ]);
-        if (settingsRes?.restaurant) {
-            currentRestaurant = settingsRes.restaurant;
-        }
-        codes = Array.isArray(qrRes?.codes) ? qrRes.codes : [];
-        publicUrlConfig = {
-            publicBaseUrl: qrRes?.publicBaseUrl || "",
-            publicUrlConfigured: Boolean(qrRes?.publicUrlConfigured),
-            detectedLanIp: qrRes?.detectedLanIp || ""
-        };
-        const restaurantName = restaurant().name || "DiningOS Restaurant";
+        codes = repository.list();
+        const restaurantName = restaurant().name;
         const generated = await Promise.all(codes.map(async code => {
-            const url = buildPublicUrl(code);
-            if (!url) {
-                return [String(code.id), { url: "", svg: "", png: "", restaurantName }];
-            }
+            const url = repository.getUrl(code);
             const qr = window.qrcode(0, "M");
             qr.addData(url);
             qr.make();
@@ -146,7 +52,7 @@
                 id: `qr-description-${code.id}`
             });
             const png = renderPng(qr);
-            return [String(code.id), { url, svg, png, restaurantName }];
+            return [code.id, { url, svg, png, restaurantName }];
         }));
         assets.clear();
         generated.forEach(([id, value]) => assets.set(id, value));
@@ -182,56 +88,35 @@
 
     function render() {
         const content = document.getElementById("dosModuleContent");
-        const rest = restaurant();
+        const demo = window.DiningOSMockData.load();
         const activeCodes = codes.filter(code => code.active);
         const tableCodes = codes.filter(code => code.scope === "table");
-        const scanCount = codes.reduce((total, code) => total + Number(code.scanCount || 0), 0);
+        const scanCount = codes.reduce((total, code) => total + Number(code.simulatedScans || 0), 0);
         const wideCode = codes.find(code => code.scope === "restaurant");
-        const activeBaseUrl = resolvedDisplayBaseUrl();
-        const urlNotice = !activeBaseUrl
-            ? `<div class="alert alert-danger mb-4 small">
-                   <strong>Public QR Base URL is not configured for mobile scanning.</strong>
-                   Customer-facing QR codes never use <code>localhost</code> or <code>127.0.0.1</code>.
-                   Set <code>DININGOS_PUBLIC_BASE_URL=http://&lt;YOUR_MAC_LAN_IP&gt;/diningos/frontend</code> in <code>backend/.env</code> and restart the backend, or open this page via your Mac LAN IP.
-               </div>`
-            : publicUrlConfig.publicUrlConfigured
-                ? `<div class="alert alert-light border mb-4 small d-flex justify-content-between align-items-center flex-wrap gap-2">
-                       <div>
-                           <i class="bi bi-wifi me-1 text-success"></i>
-                           <strong>Active QR Base URL:</strong> <code>${escapeHTML(activeBaseUrl)}</code>
-                           <span class="text-secondary ms-2">(Configured via <code>DININGOS_PUBLIC_BASE_URL</code>; existing table tokens remain valid.)</span>
-                       </div>
-                       <button type="button" class="dos-btn btn-sm" data-action="sync"><i class="bi bi-arrow-clockwise"></i>Refresh URLs</button>
-                   </div>`
-                : `<div class="alert alert-info mb-4 small d-flex justify-content-between align-items-center flex-wrap gap-2">
-                       <div>
-                           <i class="bi bi-wifi me-1"></i>
-                           <strong>Using detected LAN base URL:</strong> <code>${escapeHTML(activeBaseUrl)}</code>
-                           <span class="text-secondary ms-1">— for a fixed URL across restarts, set <code>DININGOS_PUBLIC_BASE_URL=${escapeHTML(activeBaseUrl)}</code> in <code>backend/.env</code>. Existing tokens remain valid.</span>
-                       </div>
-                       <button type="button" class="dos-btn btn-sm" data-action="sync"><i class="bi bi-arrow-clockwise"></i>Refresh URLs</button>
-                   </div>`;
         content.innerHTML = `
             <div class="dos-page-header">
                 <div>
                     <div class="dos-page-kicker">Guest ordering</div>
                     <h1 class="dos-page-title">QR Ordering</h1>
-                    <p class="text-secondary small mt-2 mb-0">Manage public menu links and table QR materials for ${escapeHTML(rest.name || "your restaurant")}.</p>
+                    <p class="text-secondary small mt-2 mb-0">Manage public menu links and table QR materials for ${escapeHTML(demo.restaurant.name)}.</p>
                 </div>
-                <span class="dos-badge dos-badge-success"><i class="bi bi-qr-code me-1"></i>Live QR Ordering</span>
+                <span class="dos-badge dos-badge-warning"><i class="bi bi-flask me-1"></i>Demo mode</span>
             </div>
-            ${urlNotice}
+            <div class="qr-overview-note mb-4">
+                <i class="bi bi-info-circle"></i>
+                <div><strong class="text-dark">Demo operations only.</strong> These QR links open the public menu preview. Orders, scan counts, and QR settings are stored in this browser; orders are not sent to your restaurant or backend.</div>
+            </div>
             <section class="dos-stat-grid qr-stat-grid">
                 <article class="dos-card dos-stat"><div class="dos-stat-label">Active QR codes</div><div class="dos-stat-value">${activeCodes.length}</div></article>
                 <article class="dos-card dos-stat"><div class="dos-stat-label">Tables covered</div><div class="dos-stat-value">${tableCodes.length}</div></article>
-                <article class="dos-card dos-stat"><div class="dos-stat-label">Menu availability</div><div class="dos-stat-value">${rest.status === "active" ? "Open" : "Closed"}</div></article>
-                <article class="dos-card dos-stat"><div class="dos-stat-label">Total scans</div><div class="dos-stat-value">${scanCount}</div></article>
+                <article class="dos-card dos-stat"><div class="dos-stat-label">Menu availability</div><div class="dos-stat-value">${demo.restaurant.status === "active" ? "Open" : "Closed"}</div></article>
+                <article class="dos-card dos-stat"><div class="dos-stat-label">Simulated scans</div><div class="dos-stat-value">${scanCount}</div></article>
             </section>
             <section class="dos-panel mb-4">
                 <div class="dos-page-header mb-3">
                     <div><div class="dos-page-kicker">General access</div><h2 class="h5 fw-bold mb-0">Restaurant-wide QR</h2></div>
                     <div class="qr-card-actions mt-0">
-                        <button type="button" class="dos-btn" data-action="sync"><i class="bi bi-arrow-repeat"></i>Refresh URLs &amp; sync tables</button>
+                        <button type="button" class="dos-btn" data-action="sync"><i class="bi bi-arrow-repeat"></i>Sync tables</button>
                         <button type="button" class="dos-btn dos-btn-primary" data-action="print" data-id="${wideCode?.id || ""}"><i class="bi bi-printer"></i>Print poster</button>
                     </div>
                 </div>
@@ -273,7 +158,7 @@
     }
 
     function renderWideCode(code) {
-        const asset = assets.get(String(code.id));
+        const asset = assets.get(code.id);
         return `<div class="row g-4 align-items-center">
             <div class="col-md-auto"><div class="qr-card-code mb-0" style="width:210px">${asset?.svg || ""}</div></div>
             <div class="col">
@@ -310,18 +195,17 @@
             target.innerHTML = window.DiningOSUI.emptyMarkup("No table QR codes match this view. Use “Sync tables” after adding a table.");
         } else {
             target.innerHTML = visible.map(code => {
-                const key = String(code.id);
-                const asset = assets.get(key);
+                const asset = assets.get(code.id);
                 return `<article class="dos-card qr-code-card ${code.active ? "" : "is-inactive"}">
                     <div class="qr-code-card-head">
                         <div class="d-flex align-items-center gap-2">
-                            <input class="form-check-input m-0" type="checkbox" aria-label="Select ${escapeHTML(codeTitle(code))}" data-select-id="${key}" ${selected.has(key) ? "checked" : ""}>
-                            <div><div class="fw-bold">${escapeHTML(codeTitle(code))}</div><div class="small text-secondary">${escapeHTML(restaurant().name || "")}</div></div>
+                            <input class="form-check-input m-0" type="checkbox" aria-label="Select ${escapeHTML(codeTitle(code))}" data-select-id="${code.id}" ${selected.has(code.id) ? "checked" : ""}>
+                            <div><div class="fw-bold">${escapeHTML(codeTitle(code))}</div><div class="small text-secondary">${escapeHTML(restaurant().name)}</div></div>
                         </div>
                         ${window.DiningOSUI.badge(code.active ? "active" : "inactive")}
                     </div>
-                    <div class="qr-card-code">${asset?.svg || '<div class="small text-danger p-3 text-center">Set DININGOS_PUBLIC_BASE_URL to generate LAN QR</div>'}</div>
-                    <div class="qr-card-meta"><span><i class="bi bi-qr-code-scan me-1"></i>${Number(code.scanCount || 0)} scans</span><span>Updated ${code.createdAt ? new Date(code.createdAt).toLocaleDateString() : "recently"}</span></div>
+                    <div class="qr-card-code">${asset?.svg || ""}</div>
+                    <div class="qr-card-meta"><span><i class="bi bi-people me-1"></i>${Number(code.simulatedScans || 0)} simulated scans</span><span>Updated ${new Date(code.createdAt).toLocaleDateString()}</span></div>
                     <div class="qr-card-actions">
                         <button type="button" class="dos-btn" data-action="preview" data-id="${code.id}"><i class="bi bi-eye"></i>Preview</button>
                         <button type="button" class="dos-btn" data-action="copy" data-id="${code.id}"><i class="bi bi-copy"></i>Copy URL</button>
@@ -365,7 +249,7 @@
 
     async function handleAction(action, id) {
         try {
-            const code = codes.find(item => String(item.id) === String(id));
+            const code = codes.find(item => item.id === id);
             switch (action) {
                 case "preview": showPreview(code); break;
                 case "copy": await copyUrl(code); break;
@@ -394,15 +278,13 @@
     }
 
     function selectedCodes() {
-        return codes.filter(code => selected.has(String(code.id)));
+        const result = codes.filter(code => selected.has(code.id));
+        return result;
     }
 
     function showPreview(code) {
         if (!code) return;
-        const asset = assets.get(String(code.id));
-        if (!asset?.url) {
-            throw new Error("Configure DININGOS_PUBLIC_BASE_URL with your Mac LAN IP (not localhost/127.0.0.1) before previewing QR codes.");
-        }
+        const asset = assets.get(code.id);
         document.getElementById("qrPreviewTitle").textContent = `${codeTitle(code)} preview`;
         document.getElementById("qrPreviewBody").innerHTML = `
             <div class="qr-preview-layout">
@@ -417,7 +299,7 @@
                 </div>
                 <div>
                     <div class="mb-3">${window.DiningOSUI.badge(code.active ? "active" : "inactive")}</div>
-                    <p class="small text-secondary">This QR code contains a public opaque token. It does not expose staff session credentials or internal table IDs.</p>
+                    <p class="small text-secondary">This QR code contains a public opaque demo token. It does not contain a session credential or a table ID.</p>
                     <label class="dos-label" for="qrPreviewUrl">Ordering URL</label>
                     <input id="qrPreviewUrl" class="dos-field mb-3" readonly value="${escapeHTML(asset?.url || "")}">
                     <div class="qr-card-actions">
@@ -434,10 +316,7 @@
 
     async function copyUrl(code) {
         if (!code) throw new Error("QR code not found.");
-        const url = assets.get(String(code.id))?.url || buildPublicUrl(code);
-        if (!url) {
-            throw new Error("Configure DININGOS_PUBLIC_BASE_URL with your Mac LAN IP or domain before copying QR URLs.");
-        }
+        const url = assets.get(code.id)?.url || repository.getUrl(code);
         try {
             await navigator.clipboard.writeText(url);
         } catch (error) {
@@ -466,8 +345,8 @@
     }
 
     function downloadPng(code) {
-        const asset = assets.get(String(code?.id));
-        if (!asset?.png) throw new Error("QR image is not ready. Configure DININGOS_PUBLIC_BASE_URL first.");
+        const asset = assets.get(code?.id);
+        if (!asset) throw new Error("QR image is not ready.");
         const base64 = asset.png.split(",")[1];
         if (!base64) throw new Error("The generated PNG data is invalid.");
         const binary = atob(base64);
@@ -477,8 +356,8 @@
     }
 
     function downloadSvg(code) {
-        const asset = assets.get(String(code?.id));
-        if (!asset?.svg) throw new Error("QR image is not ready. Configure DININGOS_PUBLIC_BASE_URL first.");
+        const asset = assets.get(code?.id);
+        if (!asset) throw new Error("QR image is not ready.");
         downloadBlob(new Blob([asset.svg], { type: "image/svg+xml;charset=utf-8" }), `${fileSlug(code)}.svg`);
         showToast(`${codeTitle(code)} SVG downloaded.`, "success");
     }
@@ -493,7 +372,7 @@
         const svgParts = sheetCodes.map((code, index) => {
             const x = 20 + (index % columns) * 295;
             const y = 20 + Math.floor(index / columns) * 355;
-            const source = assets.get(String(code.id))?.svg;
+            const source = assets.get(code.id)?.svg;
             if (!source) throw new Error(`QR image for ${codeTitle(code)} is not ready.`);
             const paths = source.replace(/^.*?<svg[^>]*>/s, "").replace(/<\/svg>\s*$/s, "");
             const title = escapeHTML(codeTitle(code));
@@ -513,8 +392,8 @@
     }
 
     function addPdfCard(doc, code, x, y, width, height) {
-        const asset = assets.get(String(code.id));
-        if (!asset?.png) throw new Error(`QR image for ${codeTitle(code)} is not ready. Configure DININGOS_PUBLIC_BASE_URL first.`);
+        const asset = assets.get(code.id);
+        if (!asset) throw new Error(`QR image for ${codeTitle(code)} is not ready.`);
         doc.setDrawColor(215, 217, 211);
         doc.setFillColor(255, 255, 255);
         doc.roundedRect(x, y, width, height, 4, 4, "FD");
@@ -543,8 +422,8 @@
         const height = poster ? 270 : 220;
         const x = (pageWidth - width) / 2;
         const y = (pageHeight - height) / 2;
-        const asset = assets.get(String(code.id));
-        if (!asset?.png) throw new Error(`QR image for ${codeTitle(code)} is not ready. Configure DININGOS_PUBLIC_BASE_URL first.`);
+        const asset = assets.get(code.id);
+        if (!asset) throw new Error(`QR image for ${codeTitle(code)} is not ready.`);
         doc.setDrawColor(215, 217, 211);
         doc.setFillColor(255, 255, 255);
         doc.roundedRect(x, y, width, height, 5, 5, "FD");
@@ -600,8 +479,8 @@
     function printCodes(printList) {
         if (!printList.length) throw new Error("There are no QR codes selected to print.");
         const cards = printList.map(code => {
-            const asset = assets.get(String(code.id));
-            if (!asset?.png) throw new Error(`QR image for ${codeTitle(code)} is not ready. Configure DININGOS_PUBLIC_BASE_URL first.`);
+            const asset = assets.get(code.id);
+            if (!asset) throw new Error(`QR image for ${codeTitle(code)} is not ready.`);
             const title = code.scope === "table" ? codeTitle(code) : "Explore our menu";
             const printClass = printList.length === 1
                 ? code.scope === "restaurant" ? " qr-print-poster" : " qr-print-table"
@@ -628,7 +507,7 @@
             danger: true
         });
         if (!confirmed) return;
-        await qrRepo().regenerate(code.id);
+        repository.regenerate(code.id);
         await refresh();
         showToast(`${codeTitle(code)} regenerated.`, "success");
     }
@@ -645,7 +524,7 @@
             });
             if (!confirmed) return;
         }
-        await qrRepo().setActive(code.id, !code.active);
+        repository.setActive(code.id, !code.active);
         await refresh();
         showToast(`${codeTitle(code)} ${action.toLowerCase()}d.`, "success");
     }

@@ -2,7 +2,6 @@
 .env
 .env.*
 !.env.example
-!backend/.env.example
 
 # OS metadata
 .DS_Store
@@ -12,12 +11,14 @@ Thumbs.db
 *.class
 backend/out/
 
+# Node
+node_modules/
+
 # Logs, local backups, and user uploads
 *.log
 *.bak
 *.sql.gz
 uploads/
-!database/DiningOS.sql
 
 # IDE metadata
 .idea/

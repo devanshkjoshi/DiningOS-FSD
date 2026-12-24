@@ -2,8 +2,7 @@
     "use strict";
 
     const app = document.getElementById("qrCustomerApp");
-    const publicQr = window.DiningOSRealRepositories.publicQr;
-    const apiBase = (window.DiningOSApiClient?.baseUrl || "/api").replace(/\/api$/, "");
+    const repository = window.DiningOSQRRepository;
     const cart = new Map();
     const orderProgress = [
         { value: "placed", label: "Order Placed" },
@@ -12,30 +11,17 @@
         { value: "ready", label: "Ready" },
         { value: "completed", label: "Completed" }
     ];
-
-    let token = "";
     let context = null;
     let customerSession = null;
-    let diningSession = null;
-    let orders = [];
     let currentView = "menu";
     let categoryFilter = "all";
     let searchTerm = "";
     let selectedItem = null;
-    let pendingOtp = null;
-    let ordersPollTimer = null;
 
     function escapeHTML(value) {
         return String(value ?? "").replace(/[&<>"']/g, character => ({
             "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
         })[character]);
-    }
-
-    function resolveImageUrl(path) {
-        if (!path) return "";
-        if (/^https?:\/\//i.test(path)) return path;
-        if (path.startsWith("/")) return `${apiBase}${path}`;
-        return path;
     }
 
     function formatMoney(value) {
@@ -57,53 +43,17 @@
     function getTotals() {
         const lines = [...cart.values()];
         const subtotal = lines.reduce((total, line) =>
-            total + (line.unitPrice + line.modifiers.reduce((sum, option) => sum + option.priceDelta, 0)) * line.quantity, 0);
+            total + (line.unitPrice + line.modifiers.reduce((sum, option) => sum + option.price, 0)) * line.quantity, 0);
+        const tax = subtotal * Number(context.restaurant.taxRate || 0) / 100;
         const serviceCharge = subtotal * Number(context.restaurant.serviceChargeRate || 0) / 100;
-        const tax = (subtotal + serviceCharge) * Number(context.restaurant.taxRate || 0) / 100;
         return { lines, subtotal, tax, serviceCharge, total: subtotal + tax + serviceCharge };
     }
 
-    async function refreshOrders() {
-        if (!customerSession) {
-            orders = [];
-            diningSession = null;
-            return;
-        }
-        try {
-            const res = await publicQr.listOrders();
-            orders = Array.isArray(res?.orders) ? res.orders : [];
-            diningSession = res?.diningSession || null;
-        } catch (error) {
-            // Keep existing orders visible if transient network hiccup occurs during background polling
-        }
-    }
-
-    function stopOrdersPolling() {
-        if (ordersPollTimer) {
-            window.clearInterval(ordersPollTimer);
-            ordersPollTimer = null;
-        }
-    }
-
-    function startOrdersPolling() {
-        stopOrdersPolling();
-        if (currentView !== "orders" || !customerSession) return;
-        ordersPollTimer = window.setInterval(async () => {
-            if (currentView !== "orders" || !customerSession) {
-                stopOrdersPolling();
-                return;
-            }
-            const before = JSON.stringify(orders.map(o => [o.id, o.status]));
-            await refreshOrders();
-            const after = JSON.stringify(orders.map(o => [o.id, o.status]));
-            if (before !== after) {
-                renderCustomerApp();
-            }
-        }, 10000);
+    function getOrders() {
+        return repository.listCustomerOrders(customerSession, context);
     }
 
     function render() {
-        stopOrdersPolling();
         if (!customerSession) {
             renderWelcome();
             return;
@@ -113,24 +63,11 @@
 
     function renderWelcome() {
         const restaurant = context.restaurant;
-        const logoUrl = resolveImageUrl(restaurant.logoPath);
-        const sessionMeta = context.activeSession || {};
-        const welcomeNotices = [];
-        if (sessionMeta.sessionClosed) {
-            welcomeNotices.push('<div class="alert alert-info small mb-3"><i class="bi bi-check-circle me-1"></i>Your previous dining visit has been settled and closed. Enter your details to begin a new visit.</div>');
-        }
-        if (sessionMeta.isReserved) {
-            welcomeNotices.push('<div class="alert alert-warning small mb-3"><i class="bi bi-calendar-check me-1"></i>This table is currently reserved. Enter your reservation mobile number below to verify, or ask restaurant staff for seating.</div>');
-        } else if (sessionMeta.hasActiveSession && !sessionMeta.belongsToCurrentCustomer) {
-            welcomeNotices.push('<div class="alert alert-warning small mb-3"><i class="bi bi-people me-1"></i>This table already has an active dining session. Continue with the primary guest mobile number or ask staff to add items.</div>');
-        }
         app.innerHTML = `
             <div class="qr-public-wrap qr-welcome-wrap">
                 <header class="qr-public-header">
                     <div class="qr-public-brand">
-                        ${logoUrl
-                            ? `<img class="qr-brand" style="object-fit:cover;padding:0;" src="${escapeHTML(logoUrl)}" alt="${escapeHTML(restaurant.name)}">`
-                            : `<span class="qr-brand">${escapeHTML(initials(restaurant.name))}</span>`}
+                        <span class="qr-brand">${escapeHTML(initials(restaurant.name))}</span>
                         <div class="qr-public-brand-copy">
                             <h1>${escapeHTML(restaurant.name)}</h1>
                             <div class="qr-public-context">${context.table ? `Your table · ${escapeHTML(context.table.tableNumber)}` : "Restaurant menu"}</div>
@@ -142,127 +79,20 @@
                     <div class="qr-welcome-icon"><i class="bi bi-person-check"></i></div>
                     <div class="dos-page-kicker">Before you order</div>
                     <h2 class="h4 fw-bold">Welcome to ${escapeHTML(restaurant.name)}</h2>
-                    <p class="text-secondary">Enter your name and mobile number to track your orders during this visit.</p>
+                    <p class="text-secondary">Tell us who’s joining us. Your details will be used to keep your orders together during this visit.</p>
                     ${context.table ? `<div class="qr-table-context"><i class="bi bi-geo-alt"></i><span>Ordering for <strong>${escapeHTML(context.table.tableNumber)}</strong></span></div>` : ""}
-                    ${welcomeNotices.join("")}
                     <form id="qrWelcomeForm" novalidate>
                         ${customerFieldsMarkup("", "", "welcome")}
-                        <button type="submit" class="dos-btn dos-btn-primary w-100 mt-2" id="qrWelcomeSubmit">
-                            Continue to Menu<i class="bi bi-arrow-right"></i>
-                        </button>
+                        <button type="submit" class="dos-btn dos-btn-primary w-100 mt-2">Continue to Menu<i class="bi bi-arrow-right"></i></button>
                     </form>
-                    <div id="qrOtpPanel" class="mt-4 d-none border-top pt-3">
-                        <div class="dos-page-kicker">Mobile verification</div>
-                        <h3 class="h6 fw-bold mb-1">Enter 6-digit verification code</h3>
-                        <p class="small text-secondary mb-2" id="qrOtpHint"></p>
-                        <div id="qrDevOtpNotice" class="alert alert-warning py-2 px-3 small d-none" role="status"></div>
-                        <form id="qrOtpForm" novalidate>
-                            <div class="mb-3">
-                                <label class="dos-label" for="qrOtpCode">Verification code</label>
-                                <input id="qrOtpCode" name="otp" class="dos-field" inputmode="numeric" maxlength="6" autocomplete="one-time-code" required placeholder="6-digit OTP">
-                            </div>
-                            <div class="d-flex gap-2">
-                                <button type="button" class="dos-btn" id="qrOtpBack">Back</button>
-                                <button type="submit" class="dos-btn dos-btn-primary flex-grow-1" id="qrOtpSubmit">Verify &amp; Continue</button>
-                            </div>
-                        </form>
-                    </div>
-                    <div class="qr-privacy-note"><i class="bi bi-shield-check"></i><span>Your visit session uses a secure cookie and only shares your order details with ${escapeHTML(restaurant.name)}.</span></div>
+                    <div class="qr-privacy-note"><i class="bi bi-shield-check"></i><span>Demo notice: customer details and demo orders are stored in this browser to keep your visit together. Do not enter sensitive information.</span></div>
                 </section>
             </div>`;
-        bindCustomerForm("qrWelcomeForm", "welcome", async customer => {
-            await beginCustomerSession(customer, "qrWelcomeSubmit", true);
-        });
-        document.getElementById("qrOtpBack")?.addEventListener("click", () => {
-            pendingOtp = null;
-            document.getElementById("qrOtpPanel")?.classList.add("d-none");
-            document.getElementById("qrWelcomeForm")?.classList.remove("d-none");
-        });
-        document.getElementById("qrOtpForm")?.addEventListener("submit", submitOtpVerification);
-    }
-
-    async function beginCustomerSession(customer, buttonId, fromWelcome) {
-        const submitBtn = document.getElementById(buttonId);
-        if (submitBtn) submitBtn.disabled = true;
-        try {
-            const res = await publicQr.startSession({
-                token,
-                name: customer.name,
-                phone: customer.phone
-            });
-            if (res.otpRequired) {
-                pendingOtp = { challengeId: res.challengeId, customer };
-                if (fromWelcome) {
-                    document.getElementById("qrWelcomeForm")?.classList.add("d-none");
-                    document.getElementById("qrOtpPanel")?.classList.remove("d-none");
-                } else {
-                    document.getElementById("qrCustomerModal")?.classList.remove("is-open");
-                    customerSession = null;
-                    renderWelcome();
-                    document.getElementById("qrWelcomeForm")?.classList.add("d-none");
-                    document.getElementById("qrOtpPanel")?.classList.remove("d-none");
-                }
-                const hint = document.getElementById("qrOtpHint");
-                if (hint) {
-                    hint.textContent = fromWelcome
-                        ? `Enter the 6-digit verification code for ${customer.phone} (expires in 5 minutes).`
-                        : `Verify your updated mobile (${customer.phone}) using the 6-digit code.`;
-                }
-                const devNotice = document.getElementById("qrDevOtpNotice");
-                if (devNotice) {
-                    if (res.devOtp) {
-                        devNotice.classList.remove("d-none");
-                        devNotice.innerHTML = `<i class="bi bi-wrench-adjustable me-1"></i><strong>Local development mode:</strong> SMS gateway is inactive. Use verification code <code class="fw-bold user-select-all">${escapeHTML(res.devOtp)}</code> to complete OTP verification.`;
-                    } else {
-                        devNotice.classList.add("d-none");
-                        devNotice.textContent = "";
-                    }
-                }
-                document.getElementById("qrOtpCode")?.focus();
-                return;
-            }
-            customerSession = res.customer || { name: customer.name, phone: customer.phone };
-            await refreshOrders();
-            currentView = orders.length && fromWelcome ? "orders" : currentView || "menu";
-            if (!fromWelcome) {
-                document.getElementById("qrCustomerModal")?.classList.remove("is-open");
-                window.DiningOSUI.toast("Customer details updated.", "success");
-            }
-            renderCustomerApp();
-        } catch (error) {
-            if (error?.code === "OTP_PROVIDER_UNCONFIGURED") {
-                window.DiningOSUI.toast("SMS verification is not configured on this server. Please order at the counter or contact staff.", "danger");
-            } else {
-                window.DiningOSUI.toast(error?.message || "Unable to start customer session.", "danger");
-            }
-        } finally {
-            if (submitBtn) submitBtn.disabled = false;
-        }
-    }
-
-    async function submitOtpVerification(event) {
-        event.preventDefault();
-        if (!pendingOtp) return;
-        const otp = String(document.getElementById("qrOtpCode")?.value || "").trim();
-        if (!/^\d{6}$/.test(otp)) {
-            window.DiningOSUI.toast("Enter the 6-digit verification code.", "danger");
-            return;
-        }
-        const btn = document.getElementById("qrOtpSubmit");
-        if (btn) btn.disabled = true;
-        try {
-            const res = await publicQr.verifyOtp({ challengeId: pendingOtp.challengeId, otp });
-            customerSession = res.customer || pendingOtp.customer;
-            pendingOtp = null;
-            await refreshOrders();
+        bindCustomerForm("qrWelcomeForm", "welcome", customer => {
+            customerSession = repository.saveCustomerSession(context, customer);
             currentView = "menu";
-            renderCustomerApp();
-            window.DiningOSUI.toast("Mobile number verified.", "success");
-        } catch (error) {
-            window.DiningOSUI.toast(error.message || "Invalid verification code.", "danger");
-        } finally {
-            if (btn) btn.disabled = false;
-        }
+            render();
+        });
     }
 
     function customerFieldsMarkup(name, phone, prefix) {
@@ -275,20 +105,20 @@
             <div class="mb-3">
                 <label class="dos-label" for="${prefix}CustomerPhone">Mobile Number</label>
                 <input id="${prefix}CustomerPhone" name="phone" class="dos-field" type="tel"
-                       inputmode="tel" autocomplete="tel" maxlength="16"
+                       inputmode="numeric" autocomplete="tel" maxlength="10" pattern="[6-9][0-9]{9}"
+                       title="Enter a 10-digit Indian mobile number starting with 6, 7, 8 or 9"
                        value="${escapeHTML(phone)}" aria-describedby="${prefix}PhoneError" required>
                 <div class="qr-field-error" id="${prefix}PhoneError" aria-live="polite"></div>
-                <div class="form-text">Enter a valid 10–15 digit mobile number.</div>
+                <div class="form-text">Enter a 10-digit Indian mobile number.</div>
             </div>`;
     }
 
     function validateCustomer(name, phone) {
-        const normalizedPhone = String(phone || "").replace(/[^\d+]/g, "");
         return {
             name: String(name || "").trim() ? "" : "Enter your full name.",
-            phone: /^\+?\d{10,15}$/.test(normalizedPhone)
+            phone: /^[6-9]\d{9}$/.test(String(phone || "").trim())
                 ? ""
-                : "Enter a valid mobile number (10–15 digits)."
+                : "Enter a valid 10-digit Indian mobile number starting with 6–9."
         };
     }
 
@@ -301,7 +131,6 @@
 
     function bindCustomerForm(formId, prefix, onValid) {
         const form = document.getElementById(formId);
-        if (!form) return;
         const nameInput = form.elements.namedItem("name");
         const phoneInput = form.elements.namedItem("phone");
         const nameError = document.getElementById(`${prefix}NameError`);
@@ -316,14 +145,14 @@
 
         nameInput.addEventListener("input", validate);
         phoneInput.addEventListener("input", validate);
-        form.addEventListener("submit", async event => {
+        form.addEventListener("submit", event => {
             event.preventDefault();
             if (!validate()) {
                 form.querySelector('[aria-invalid="true"]')?.focus();
                 return;
             }
             try {
-                await onValid({
+                onValid({
                     name: nameInput.value.trim(),
                     phone: phoneInput.value.trim()
                 });
@@ -334,18 +163,16 @@
     }
 
     function renderCustomerApp() {
-        const tableLabel = context.table?.tableNumber || null;
-        const logoUrl = resolveImageUrl(context.restaurant.logoPath);
+        const orders = getOrders();
+        const tableLabel = customerSession.tableNumber || context.table?.tableNumber || null;
         app.innerHTML = `
             <div class="qr-public-wrap">
                 <header class="qr-public-header">
                     <div class="qr-public-brand">
-                        ${logoUrl
-                            ? `<img class="qr-brand" style="object-fit:cover;padding:0;" src="${escapeHTML(logoUrl)}" alt="${escapeHTML(context.restaurant.name)}">`
-                            : `<span class="qr-brand">${escapeHTML(initials(context.restaurant.name))}</span>`}
+                        <span class="qr-brand">${escapeHTML(initials(context.restaurant.name))}</span>
                         <div class="qr-public-brand-copy">
                             <h1>${escapeHTML(context.restaurant.name)}</h1>
-                            <div class="qr-public-context">${tableLabel ? `Ordering at Table ${escapeHTML(tableLabel)}` : "Restaurant menu"} · ${escapeHTML(customerSession.name)}</div>
+                            <div class="qr-public-context">${tableLabel ? `Ordering at ${escapeHTML(tableLabel)}` : "Restaurant menu"} · ${escapeHTML(customerSession.customer.name)}</div>
                         </div>
                     </div>
                     <div class="qr-header-actions">
@@ -364,12 +191,12 @@
                         </div>
                         <form id="qrEditCustomerForm" novalidate>
                             <div class="dos-modal-body">
-                                ${customerFieldsMarkup(customerSession.name, customerSession.phone, "edit")}
+                                ${customerFieldsMarkup(customerSession.customer.name, customerSession.customer.phone, "edit")}
                                 <button type="button" class="qr-link-button" id="qrStartNewSession">Start a new customer session</button>
                             </div>
                             <div class="dos-modal-footer">
                                 <button class="dos-btn" type="button" data-close-modal>Cancel</button>
-                                <button class="dos-btn dos-btn-primary" type="submit" id="qrEditSubmit">Save details</button>
+                                <button class="dos-btn dos-btn-primary" type="submit">Save details</button>
                             </div>
                         </form>
                     </div>
@@ -391,40 +218,38 @@
                                 <div><div class="dos-label mb-1">Ordering as</div><strong id="qrCheckoutName"></strong><div class="small text-secondary" id="qrCheckoutPhone"></div></div>
                                 <button type="button" class="dos-btn" id="qrCheckoutEditCustomer">Edit</button>
                             </section>
-                            <div class="qr-overview-note mb-3"><i class="bi bi-check2-circle"></i><div>Your order is sent straight to the kitchen. Final taxes are calculated on the restaurant server and settled at billing.</div></div>
+                            <div class="qr-overview-note mb-3"><i class="bi bi-info-circle"></i><div>Demo submission only. No payment is processed and restaurant staff will not receive this order.</div></div>
                             <div><label class="dos-label" for="qrOrderNote">Order note <span class="text-secondary fw-normal">(optional)</span></label><textarea id="qrOrderNote" name="note" class="dos-field" rows="2" maxlength="250"></textarea></div>
-                        </div><div class="dos-modal-footer"><button class="dos-btn" type="button" data-close-modal>Back to menu</button><button class="dos-btn dos-btn-primary" type="submit" id="qrPlaceOrderBtn">Place Order</button></div></form>
+                        </div><div class="dos-modal-footer"><button class="dos-btn" type="button" data-close-modal>Back to menu</button><button class="dos-btn dos-btn-primary" type="submit">Place demo order</button></div></form>
                     </div>
                 </div>
             </div>`;
 
-        if (currentView === "orders") {
-            renderOrdersView();
-            startOrdersPolling();
-        } else {
-            stopOrdersPolling();
-            renderMenuView();
-        }
+        if (currentView === "orders") renderOrdersView();
+        else renderMenuView();
         bindAppEvents();
-        bindCustomerForm("qrEditCustomerForm", "edit", async customer => {
-            await beginCustomerSession(customer, "qrEditSubmit", false);
+        bindCustomerForm("qrEditCustomerForm", "edit", customer => {
+            customerSession = repository.saveCustomerSession(context, customer, customerSession.id);
+            document.getElementById("qrCustomerModal").classList.remove("is-open");
+            renderCustomerApp();
+            window.DiningOSUI.toast("Customer details updated.", "success");
         });
     }
 
     function renderMenuView() {
         const target = document.getElementById("qrCustomerView");
         const { lines, total } = getTotals();
-        const tableLabel = context.table?.tableNumber;
+        const tableLabel = customerSession.tableNumber || context.table?.tableNumber;
         target.innerHTML = `
             <section class="qr-public-banner">
-                <h2>Good to see you, ${escapeHTML(customerSession.name.split(/\s+/)[0])}.</h2>
-                <p>${tableLabel ? `Your table is ${escapeHTML(tableLabel)}. ` : ""}Browse the menu and send orders directly to the kitchen.</p>
+                <h2>Good to see you, ${escapeHTML(customerSession.customer.name.split(/\s+/)[0])}.</h2>
+                <p>${tableLabel ? `Your table is ${escapeHTML(tableLabel)}. ` : ""}Browse the menu and add items to your order.</p>
             </section>
             <div class="qr-public-menu-grid">
                 <section class="dos-panel">
                     <div class="dos-toolbar">
                         <div><div class="dos-page-kicker">Our menu</div><h2 class="h5 fw-bold mb-0">Choose something delicious</h2></div>
-                        <div class="dos-search-wrap"><input type="search" class="dos-search" id="qrMenuSearch" placeholder="Search menu" value="${escapeHTML(searchTerm)}"></div>
+                        <div class="dos-search-wrap"><input type="search" class="dos-search" id="qrMenuSearch" placeholder="Search menu"></div>
                     </div>
                     <div class="qr-public-categories" id="qrMenuCategories"></div>
                     <div class="qr-public-items" id="qrMenuItems"></div>
@@ -435,14 +260,16 @@
                         <span class="dos-badge dos-badge-neutral" id="qrCartCount">${lines.reduce((sum, line) => sum + line.quantity, 0)} items</span>
                     </div>
                     <div class="qr-session-summary mb-3">
-                        <strong>${escapeHTML(customerSession.name)}</strong>
+                        <strong>${escapeHTML(customerSession.customer.name)}</strong>
                         <span>${tableLabel ? `Table ${escapeHTML(tableLabel)}` : "Restaurant menu"}</span>
                         <button type="button" class="qr-link-button" id="qrEditFromCart">Edit customer details</button>
                     </div>
                     <div id="qrCartLines"></div>
-                    ${lines.length ? `<button type="button" class="dos-btn dos-btn-primary w-100 mt-3" id="qrOpenCheckout">Review order · ${formatMoney(total)}</button>` : ""}
+                    <div class="qr-demo-label mt-3">Demo checkout · no payment collected</div>
+                    ${lines.length ? `<button type="button" class="dos-btn dos-btn-primary w-100 mt-3" id="qrOpenCheckout">Review cart · ${formatMoney(total)}</button>` : ""}
                 </aside>
-            </div>`;
+            </div>
+            <div class="qr-overview-note mt-3"><i class="bi bi-info-circle"></i><div>Orders in this demo are saved in this browser only. They are not submitted to restaurant staff or the backend.</div></div>`;
         renderCategories();
         renderItems();
         renderCart();
@@ -450,30 +277,16 @@
 
     function renderOrdersView() {
         const target = document.getElementById("qrCustomerView");
+        const orders = getOrders();
         const activeOrders = orders.filter(order => !["completed", "cancelled"].includes(order.status));
         const historyOrders = orders.filter(order => ["completed", "cancelled"].includes(order.status));
-        const tableLabel = context.table?.tableNumber || "Restaurant-wide menu";
-        const billSummaryBanner = diningSession
-            ? `<div class="dos-panel mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
-                   <div>
-                       <div class="dos-page-kicker mb-0">Dining Session ${escapeHTML(diningSession.sessionNumber)}</div>
-                       <div class="small text-secondary">Status: <strong>${escapeHTML(diningSession.status)}</strong>${diningSession.invoiceNumber ? ` · Bill ${escapeHTML(diningSession.invoiceNumber)} (${escapeHTML(diningSession.invoiceStatus || "")})` : ""}</div>
-                   </div>
-                   <div class="text-end">
-                       <div class="dos-page-kicker mb-0">Current Table Bill</div>
-                       <strong>${formatMoney(diningSession.billTotal || 0)}</strong>
-                   </div>
-               </div>`
-            : "";
+        const tableLabel = customerSession.tableNumber || context.table?.tableNumber || "Restaurant-wide menu";
         target.innerHTML = `
             <section class="qr-public-banner qr-orders-banner">
-                <div><div class="dos-page-kicker">Your visit</div><h2>My Orders</h2><p>${escapeHTML(customerSession.name)} · ${escapeHTML(tableLabel)} · ${orders.length} order${orders.length === 1 ? "" : "s"} this visit</p></div>
-                <div class="d-flex gap-2">
-                    <button type="button" class="dos-btn" id="qrRefreshOrders"><i class="bi bi-arrow-clockwise"></i>Refresh</button>
-                    ${diningSession?.status !== "closed" ? `<button type="button" class="dos-btn dos-btn-primary" id="qrBrowseMenu"><i class="bi bi-plus-lg"></i>Add another order</button>` : ""}
-                </div>
+                <div><div class="dos-page-kicker">Your visit</div><h2>My Orders</h2><p>${escapeHTML(customerSession.customer.name)} · ${escapeHTML(tableLabel)} · ${orders.length} order${orders.length === 1 ? "" : "s"} this visit</p></div>
+                <button type="button" class="dos-btn dos-btn-primary" id="qrBrowseMenu"><i class="bi bi-plus-lg"></i>Place another order</button>
             </section>
-            ${billSummaryBanner}
+            <div class="qr-overview-note mb-4"><i class="bi bi-info-circle"></i><div>Order updates are simulated in this demo. The restaurant has not received these orders.</div></div>
             <section class="qr-orders-section mb-4">
                 <div class="d-flex justify-content-between align-items-end mb-3"><div><div class="dos-page-kicker">In progress</div><h3 class="h5 fw-bold mb-0">Active orders</h3></div><span class="dos-badge dos-badge-neutral">${activeOrders.length} active</span></div>
                 <div class="qr-order-list">${activeOrders.length
@@ -489,11 +302,8 @@
 
         document.getElementById("qrBrowseMenu")?.addEventListener("click", showMenu);
         document.getElementById("qrBrowseMenuEmpty")?.addEventListener("click", showMenu);
-        document.getElementById("qrRefreshOrders")?.addEventListener("click", async () => {
-            await refreshOrders();
-            renderCustomerApp();
-            window.DiningOSUI.toast("Order status refreshed.", "neutral");
-        });
+        target.querySelectorAll("[data-order-action]").forEach(button =>
+            button.addEventListener("click", () => handleOrderAction(button.dataset.orderAction, button.dataset.orderReference)));
     }
 
     function statusLabel(status) {
@@ -502,7 +312,7 @@
     }
 
     function renderOrderCard(order) {
-        const tableLabel = order.tableNumber ? `Table ${order.tableNumber}` : "Restaurant-wide menu";
+        const tableLabel = order.tableNumber || "Restaurant-wide menu";
         const cancelled = order.status === "cancelled";
         const statusClass = cancelled ? "dos-badge-danger" :
             order.status === "completed" ? "dos-badge-success" : "dos-badge-warning";
@@ -513,35 +323,23 @@
                 `<li class="${index < progressIndex ? "is-complete" : index === progressIndex ? "is-current" : ""}">
                     <span class="qr-progress-dot">${index < progressIndex ? '<i class="bi bi-check"></i>' : index + 1}</span><span>${step.label}</span>
                 </li>`).join("")}</ol>`;
-        const items = Array.isArray(order.items) ? order.items : [];
         return `<article class="dos-panel qr-order-card">
             <div class="qr-order-card-header">
-                <div>
-                    <div class="d-flex align-items-center gap-2">
-                        <strong>#${escapeHTML(order.orderNumber || order.id)}</strong>
-                        <span class="dos-badge ${statusClass}">${escapeHTML(statusLabel(order.status))}</span>
-                    </div>
-                    <div class="small text-secondary mt-2">${order.createdAt ? new Date(order.createdAt).toLocaleString() : ""}</div>
-                </div>
-                <div class="text-end"><div class="dos-page-kicker">Total</div><strong>${formatMoney(order.totalAmount)}</strong></div>
+                <div><span class="dos-badge ${statusClass}">${escapeHTML(statusLabel(order.status))}</span><div class="small text-secondary mt-2">${new Date(order.createdAt).toLocaleString()}</div></div>
+                <div class="text-end"><div class="dos-page-kicker">Total</div><strong>${formatMoney(order.total)}</strong></div>
             </div>
-            <div class="qr-order-context"><span><i class="bi bi-geo-alt"></i>${escapeHTML(tableLabel)}</span><span><i class="bi bi-bag"></i>${items.reduce((sum, item) => sum + Number(item.quantity || 0), 0)} items</span></div>
-            <div class="qr-order-items">${items.map(item => `
-                <div class="qr-order-item">
-                    <span>${Number(item.quantity)} × ${escapeHTML(item.itemName || item.name)}</span>
-                    <strong>${formatMoney(item.lineTotal)}</strong>
-                    ${Array.isArray(item.modifiers) && item.modifiers.length ? `<small>${item.modifiers.map(m => escapeHTML(m.modifierName || m.name)).join(", ")}</small>` : ""}
-                    ${item.notes ? `<small>Note: ${escapeHTML(item.notes)}</small>` : ""}
-                </div>`).join("")}</div>
+            <div class="qr-order-context"><span><i class="bi bi-geo-alt"></i>${escapeHTML(tableLabel)}</span><span><i class="bi bi-bag"></i>${order.items.reduce((sum, item) => sum + Number(item.quantity || 0), 0)} items</span></div>
+            <div class="qr-order-items">${order.items.map(item => `<div class="qr-order-item"><span>${Number(item.quantity)} × ${escapeHTML(item.name)}</span><strong>${formatMoney(item.unitPrice * item.quantity + item.modifiers.reduce((sum, modifier) => sum + modifier.price, 0) * item.quantity)}</strong>${item.modifiers.length ? `<small>${item.modifiers.map(modifier => escapeHTML(modifier.name)).join(", ")}</small>` : ""}${item.note ? `<small>Note: ${escapeHTML(item.note)}</small>` : ""}</div>`).join("")}</div>
             ${progress}
-            ${order.notes ? `<div class="qr-order-note"><strong>Order note:</strong> ${escapeHTML(order.notes)}</div>` : ""}
+            ${order.note ? `<div class="qr-order-note"><strong>Order note:</strong> ${escapeHTML(order.note)}</div>` : ""}
+            ${!["completed", "cancelled"].includes(order.status) ? `<div class="qr-order-actions"><button type="button" class="dos-btn" data-order-action="advance" data-order-reference="${escapeHTML(order.reference)}"><i class="bi bi-arrow-right-circle"></i>Advance demo status</button><button type="button" class="dos-btn dos-btn-danger" data-order-action="cancel" data-order-reference="${escapeHTML(order.reference)}">Cancel demo order</button></div>` : ""}
         </article>`;
     }
 
     function renderCategories() {
         const target = document.getElementById("qrMenuCategories");
         target.innerHTML = `<button type="button" class="dos-btn ${categoryFilter === "all" ? "dos-btn-primary" : ""}" data-category="all">All items</button>` +
-            (context.categories || []).map(category => `<button type="button" class="dos-btn ${String(categoryFilter) === String(category.id) ? "dos-btn-primary" : ""}" data-category="${escapeHTML(category.id)}">${escapeHTML(category.name)}</button>`).join("");
+            context.categories.map(category => `<button type="button" class="dos-btn ${String(categoryFilter) === String(category.id) ? "dos-btn-primary" : ""}" data-category="${escapeHTML(category.id)}">${escapeHTML(category.name)}</button>`).join("");
         target.querySelectorAll("[data-category]").forEach(button => button.addEventListener("click", () => {
             categoryFilter = button.dataset.category;
             renderCategories();
@@ -551,8 +349,8 @@
 
     function renderItems() {
         const target = document.getElementById("qrMenuItems");
-        const categoryIds = new Set((context.categories || []).map(category => String(category.id)));
-        const items = (context.menuItems || []).filter(item =>
+        const categoryIds = new Set(context.categories.map(category => String(category.id)));
+        const items = context.menuItems.filter(item =>
             categoryIds.has(String(item.categoryId)) &&
             (categoryFilter === "all" || String(item.categoryId) === String(categoryFilter)) &&
             `${item.name} ${item.description || ""}`.toLowerCase().includes(searchTerm));
@@ -560,38 +358,36 @@
             target.innerHTML = `<div class="dos-empty" style="grid-column:1/-1"><div><i class="bi bi-search fs-3 d-block mb-2"></i>No menu items match this view.</div></div>`;
             return;
         }
-        target.innerHTML = items.map(item => {
-            const imgUrl = resolveImageUrl(item.imagePath);
-            return `
-                <article class="qr-public-item">
-                    <div class="qr-public-item-image">${imgUrl ? `<img src="${escapeHTML(imgUrl)}" alt="${escapeHTML(item.name)}" style="width:100%;height:100%;object-fit:cover;">` : `<i class="bi bi-cup-hot"></i>`}</div>
-                    <div class="qr-public-item-copy">
-                        <h3>${escapeHTML(item.name)}</h3>
-                        <p>${escapeHTML(item.description || "Prepared fresh by our kitchen.")}</p>
-                        <div class="d-flex justify-content-between align-items-center gap-2">
-                            <strong>${formatMoney(item.price)}</strong>
-                            <button type="button" class="dos-btn dos-btn-primary" data-item-id="${escapeHTML(item.id)}"><i class="bi bi-plus-lg"></i>Add</button>
-                        </div>
+        target.innerHTML = items.map(item => `
+            <article class="qr-public-item">
+                <div class="qr-public-item-image"><i class="bi bi-cup-hot"></i></div>
+                <div class="qr-public-item-copy">
+                    <h3>${escapeHTML(item.name)}</h3>
+                    <p>${escapeHTML(item.description || "Prepared fresh by our kitchen.")}</p>
+                    <div class="d-flex justify-content-between align-items-center gap-2">
+                        <strong>${formatMoney(item.price)}</strong>
+                        <button type="button" class="dos-btn dos-btn-primary" data-item-id="${escapeHTML(item.id)}"><i class="bi bi-plus-lg"></i>Customize</button>
                     </div>
-                </article>`;
-        }).join("");
+                </div>
+            </article>`).join("");
         target.querySelectorAll("[data-item-id]").forEach(button => button.addEventListener("click", () =>
-            openItem((context.menuItems || []).find(item => String(item.id) === button.dataset.itemId))));
+            openItem(context.menuItems.find(item => String(item.id) === button.dataset.itemId))));
     }
 
     function openItem(item) {
         if (!item) return;
         selectedItem = item;
-        const modifiers = Array.isArray(item.modifiers) ? item.modifiers : [];
         document.getElementById("qrItemTitle").textContent = item.name;
         document.getElementById("qrItemDetails").innerHTML = `
             <p class="text-secondary small">${escapeHTML(item.description || "Prepared fresh by our kitchen.")}</p>
             <div class="d-flex justify-content-between border-bottom pb-3 mb-3"><span>Base price</span><strong>${formatMoney(item.price)}</strong></div>
-            ${modifiers.length ? `<div class="dos-label">Options &amp; add-ons</div>` + modifiers.map(mod => `
-                <label class="d-flex align-items-center justify-content-between gap-3 border-bottom py-2 small">
-                    <span><input class="form-check-input me-2" type="checkbox" name="modifier" value="${escapeHTML(mod.id)}" data-name="${escapeHTML(mod.name)}" data-price="${Number(mod.priceDelta || 0)}">${escapeHTML(mod.name)}</span>
-                    <strong>${Number(mod.priceDelta || 0) >= 0 ? "+" : ""}${formatMoney(mod.priceDelta)}</strong>
-                </label>`).join("") : ""}
+            <div class="dos-label">Make it yours</div>
+            <label class="d-flex align-items-center justify-content-between gap-3 border-bottom py-3 small">
+                <span><input class="form-check-input me-2" type="checkbox" name="modifier" value="Extra portion" data-price="65">Extra portion</span><strong>+${formatMoney(65)}</strong>
+            </label>
+            <label class="d-flex align-items-center justify-content-between gap-3 border-bottom py-3 small">
+                <span><input class="form-check-input me-2" type="checkbox" name="modifier" value="House dip" data-price="35">House dip</span><strong>+${formatMoney(35)}</strong>
+            </label>
             <label class="dos-label mt-3" for="qrItemNote">Special request</label>
             <textarea class="dos-field" id="qrItemNote" maxlength="160" rows="2" placeholder="Allergies or preparation preference"></textarea>`;
         document.getElementById("qrItemModal").classList.add("is-open");
@@ -605,7 +401,7 @@
             return;
         }
         target.innerHTML = `${lines.map(line => {
-            const unit = line.unitPrice + line.modifiers.reduce((sum, option) => sum + option.priceDelta, 0);
+            const unit = line.unitPrice + line.modifiers.reduce((sum, option) => sum + option.price, 0);
             return `<div class="qr-cart-line"><div><div class="fw-semibold">${escapeHTML(line.name)}</div>
                 ${line.modifiers.length ? `<div class="text-secondary mt-1">${line.modifiers.map(option => escapeHTML(option.name)).join(", ")}</div>` : ""}
                 ${line.note ? `<div class="text-secondary mt-1">Note: ${escapeHTML(line.note)}</div>` : ""}
@@ -615,61 +411,54 @@
         }).join("")}
         <div class="pt-3 small">
             <div class="d-flex justify-content-between mb-2"><span>Subtotal</span><span>${formatMoney(subtotal)}</span></div>
-            <div class="d-flex justify-content-between mb-2"><span>Est. Tax (${Number(context.restaurant.taxRate || 0)}%)</span><span>${formatMoney(tax)}</span></div>
+            <div class="d-flex justify-content-between mb-2"><span>Tax (${Number(context.restaurant.taxRate || 0)}%)</span><span>${formatMoney(tax)}</span></div>
             ${serviceCharge ? `<div class="d-flex justify-content-between mb-2"><span>Service charge</span><span>${formatMoney(serviceCharge)}</span></div>` : ""}
-            <div class="d-flex justify-content-between border-top pt-3 mt-2"><strong>Estimated Total</strong><strong>${formatMoney(total)}</strong></div>
+            <div class="d-flex justify-content-between border-top pt-3 mt-2"><strong>Total</strong><strong>${formatMoney(total)}</strong></div>
         </div>`;
         target.querySelectorAll("[data-qty]").forEach(button => button.addEventListener("click", () => {
             const line = cart.get(button.dataset.line);
-            if (!line) return;
             line.quantity += Number(button.dataset.qty);
             if (line.quantity <= 0) cart.delete(button.dataset.line);
             renderMenuView();
         }));
-        document.getElementById("qrOpenCheckout")?.addEventListener("click", openCheckout);
+        document.getElementById("qrOpenCheckout").addEventListener("click", openCheckout);
     }
 
     function bindAppEvents() {
-        document.getElementById("qrOrdersToggle")?.addEventListener("click", async () => {
+        document.getElementById("qrOrdersToggle").addEventListener("click", () => {
             currentView = currentView === "orders" ? "menu" : "orders";
-            if (currentView === "orders") await refreshOrders();
             renderCustomerApp();
         });
-        document.getElementById("qrStartNewSession")?.addEventListener("click", async () => {
+        document.getElementById("qrStartNewSession").addEventListener("click", async () => {
             const confirmed = await window.DiningOSUI.confirmDialog({
                 title: "Start a new customer session",
-                message: "You will sign out of the current guest visit session and start fresh.",
+                message: "Your current order history will remain saved but will not appear in the new session.",
                 confirmLabel: "Start new session"
             });
             if (!confirmed) return;
-            await publicQr.logoutSession().catch(() => {});
+            repository.clearCustomerSession(customerSession.id);
             customerSession = null;
-            orders = [];
             cart.clear();
             currentView = "menu";
             render();
         });
-        document.getElementById("qrEditCustomer")?.addEventListener("click", openCustomerEditor);
+        document.getElementById("qrEditCustomer").addEventListener("click", openCustomerEditor);
         document.getElementById("qrEditFromCart")?.addEventListener("click", openCustomerEditor);
         document.getElementById("qrCheckoutEditCustomer")?.addEventListener("click", () => {
-            document.getElementById("qrCheckoutModal")?.classList.remove("is-open");
+            document.getElementById("qrCheckoutModal").classList.remove("is-open");
             openCustomerEditor();
         });
         document.getElementById("qrMenuSearch")?.addEventListener("input", event => {
             searchTerm = event.target.value.trim().toLowerCase();
             renderItems();
         });
-        document.getElementById("qrItemForm")?.addEventListener("submit", event => {
+        document.getElementById("qrItemForm").addEventListener("submit", event => {
             event.preventDefault();
             if (!selectedItem) return;
             const modifiers = [...event.currentTarget.querySelectorAll("[name='modifier']:checked")]
-                .map(input => ({
-                    id: Number(input.value),
-                    name: input.dataset.name,
-                    priceDelta: Number(input.dataset.price || 0)
-                }));
+                .map(input => ({ name: input.value, price: Number(input.dataset.price) }));
             const note = document.getElementById("qrItemNote").value.trim();
-            const signature = JSON.stringify([selectedItem.id, modifiers.map(m => m.id).sort(), note]);
+            const signature = JSON.stringify([selectedItem.id, modifiers, note]);
             const existing = cart.get(signature);
             if (existing) existing.quantity++;
             else cart.set(signature, {
@@ -686,7 +475,7 @@
             renderMenuView();
             window.DiningOSUI.toast(`${selectedItem.name} added to your order.`, "success");
         });
-        document.getElementById("qrCheckoutForm")?.addEventListener("submit", submitOrder);
+        document.getElementById("qrCheckoutForm").addEventListener("submit", submitOrder);
         document.querySelectorAll("[data-close-modal]").forEach(button => button.addEventListener("click", () =>
             button.closest(".dos-modal-backdrop").classList.remove("is-open")));
         document.querySelectorAll(".dos-modal-backdrop").forEach(modal => modal.addEventListener("click", event => {
@@ -695,51 +484,77 @@
     }
 
     function openCustomerEditor() {
-        document.getElementById("qrCustomerModal")?.classList.add("is-open");
+        document.getElementById("qrCustomerModal").classList.add("is-open");
     }
 
     function openCheckout() {
         if (!cart.size) return;
         const { lines, subtotal, tax, serviceCharge, total } = getTotals();
         document.getElementById("qrCheckoutSummary").innerHTML = `
-            ${lines.map(line => `<div class="d-flex justify-content-between gap-3 py-2 border-bottom small"><span>${line.quantity} × ${escapeHTML(line.name)}${line.modifiers.length ? ` <span class="text-secondary">(${line.modifiers.map(option => escapeHTML(option.name)).join(", ")})</span>` : ""}</span><strong>${formatMoney((line.unitPrice + line.modifiers.reduce((sum, option) => sum + option.priceDelta, 0)) * line.quantity)}</strong></div>`).join("")}
+            ${lines.map(line => `<div class="d-flex justify-content-between gap-3 py-2 border-bottom small"><span>${line.quantity} × ${escapeHTML(line.name)}${line.modifiers.length ? ` <span class="text-secondary">(${line.modifiers.map(option => escapeHTML(option.name)).join(", ")})</span>` : ""}</span><strong>${formatMoney((line.unitPrice + line.modifiers.reduce((sum, option) => sum + option.price, 0)) * line.quantity)}</strong></div>`).join("")}
             <div class="d-flex justify-content-between pt-3 small"><span>Subtotal</span><span>${formatMoney(subtotal)}</span></div>
-            <div class="d-flex justify-content-between mt-2 small"><span>Est. Tax</span><span>${formatMoney(tax)}</span></div>
+            <div class="d-flex justify-content-between mt-2 small"><span>Tax</span><span>${formatMoney(tax)}</span></div>
             ${serviceCharge ? `<div class="d-flex justify-content-between mt-2 small"><span>Service charge</span><span>${formatMoney(serviceCharge)}</span></div>` : ""}
-            <div class="d-flex justify-content-between border-top pt-3 mt-3"><strong>Estimated Total</strong><strong>${formatMoney(total)}</strong></div>`;
-        document.getElementById("qrCheckoutName").textContent = customerSession.name;
-        document.getElementById("qrCheckoutPhone").textContent = customerSession.phone;
+            <div class="d-flex justify-content-between border-top pt-3 mt-3"><strong>Total</strong><strong>${formatMoney(total)}</strong></div>`;
+        document.getElementById("qrCheckoutName").textContent = customerSession.customer.name;
+        document.getElementById("qrCheckoutPhone").textContent = customerSession.customer.phone;
         document.getElementById("qrOrderNote").value = "";
         document.getElementById("qrCheckoutModal").classList.add("is-open");
     }
 
-    async function submitOrder(event) {
+    function submitOrder(event) {
         event.preventDefault();
         if (!cart.size || !customerSession) return;
-        const btn = document.getElementById("qrPlaceOrderBtn");
-        if (btn) btn.disabled = true;
         try {
-            const notes = String(new FormData(event.currentTarget).get("note") || "").trim();
-            const lines = [...cart.values()];
-            await publicQr.submitOrder({
-                token,
-                notes,
+            customerSession = repository.saveCustomerSession(
+                context, customerSession.customer, customerSession.id);
+            const { lines, subtotal, tax, serviceCharge, total } = getTotals();
+            const order = repository.submitDemoOrder({
+                customerSessionId: customerSession.id,
+                restaurantId: context.restaurant.id,
+                restaurantName: context.restaurant.name,
+                tableNumber: customerSession.tableNumber,
+                customer: customerSession.customer,
+                note: String(new FormData(event.currentTarget).get("note") || "").trim(),
                 items: lines.map(line => ({
                     menuItemId: line.itemId,
+                    name: line.name,
                     quantity: line.quantity,
-                    notes: line.note,
-                    modifierIds: line.modifiers.map(m => m.id)
-                }))
+                    unitPrice: line.unitPrice,
+                    modifiers: line.modifiers,
+                    note: line.note
+                })),
+                subtotal,
+                tax,
+                serviceCharge,
+                total
             });
             cart.clear();
-            await refreshOrders();
             currentView = "orders";
             renderCustomerApp();
-            window.DiningOSUI.toast("Order placed and sent to kitchen!", "success");
+            window.DiningOSUI.toast("Demo order added to My Orders.", "success");
         } catch (error) {
-            window.DiningOSUI.toast(error.message || "Could not place order.", "danger");
-        } finally {
-            if (btn) btn.disabled = false;
+            window.DiningOSUI.toast(error.message, "danger");
+        }
+    }
+
+    async function handleOrderAction(action, reference) {
+        try {
+            if (action === "advance") {
+                repository.advanceDemoOrderStatus(reference, customerSession.id);
+            } else if (action === "cancel") {
+                const confirmed = await window.DiningOSUI.confirmDialog({
+                    title: "Cancel demo order",
+                    message: "This changes the order to Cancelled in your local demo history only.",
+                    confirmLabel: "Cancel order",
+                    danger: true
+                });
+                if (!confirmed) return;
+                repository.updateDemoOrderStatus(reference, customerSession.id, "cancelled");
+            }
+            renderCustomerApp();
+        } catch (error) {
+            window.DiningOSUI.toast(error.message, "danger");
         }
     }
 
@@ -749,30 +564,26 @@
     }
 
     function showError(message) {
-        stopOrdersPolling();
         app.innerHTML = `<div class="qr-public-wrap"><section class="dos-panel qr-error-card">
             <i class="bi bi-qr-code-scan"></i><h1 class="h4 fw-bold mt-3">Menu link unavailable</h1>
             <p class="text-secondary">${escapeHTML(message)}</p>
-            <p class="small text-secondary">Ask restaurant staff for a current QR code. This public page does not require a staff login.</p>
+            <p class="small text-secondary">Ask restaurant staff for a current QR code. This public page does not require an admin account.</p>
         </section></div>`;
     }
 
-    async function init() {
+    function init() {
         try {
-            token = new URLSearchParams(window.location.search).get("token") || "";
-            if (!token) {
-                showError("Scan a valid restaurant or table QR code to view the live menu.");
+            const token = new URLSearchParams(window.location.search).get("token");
+            context = token ? repository.resolveToken(token) : repository.defaultPublicContext();
+            if (!context) {
+                showError(token
+                    ? "This QR code is invalid, inactive, or has been replaced."
+                    : "No active restaurant menu is available in this demo.");
                 return;
             }
-            context = await publicQr.getMenu(token);
-            if (!context || !context.restaurant) {
-                showError("This QR code is invalid, inactive, or has been replaced.");
-                return;
-            }
-            customerSession = context.customerSession || null;
-            if (customerSession) {
-                await refreshOrders();
-                if (orders.length) currentView = "orders";
+            customerSession = repository.getCustomerSession(context);
+            if (customerSession && repository.listCustomerOrders(customerSession, context).length) {
+                currentView = "orders";
             }
             document.title = `Menu | ${context.restaurant.name}`;
             render();
@@ -781,6 +592,5 @@
         }
     }
 
-    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
-    else init();
+    init();
 })();

@@ -9,7 +9,8 @@ if [ -z "$JAR" ]; then
 fi
 
 mkdir -p out
-javac -cp "$JAR" -d out src/diningos/*.java tests/diningos/*.java
+javac -Xlint:all -cp "$JAR" -d out java/JdbcConnector.java
+node tests/migration-runner.test.js
 
 if [ "${DININGOS_ENV:-}" != "test" ]; then
   echo "Set DININGOS_ENV=test before running the backend integration tests." >&2
@@ -20,4 +21,4 @@ if [ -z "${DININGOS_DB_URL:-}" ]; then
   exit 2
 fi
 
-java -ea -cp "out:$JAR" diningos.Phase0IntegrationTests
+node tests/integration.test.js

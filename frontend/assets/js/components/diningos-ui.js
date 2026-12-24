@@ -19,13 +19,11 @@
             completed: "dos-badge-success",
             paid: "dos-badge-success",
             active: "dos-badge-success",
-            approved: "dos-badge-success",
             available: "dos-badge-success",
             preparing: "dos-badge-warning",
             pending: "dos-badge-warning",
             reserved: "dos-badge-warning",
             cancelled: "dos-badge-danger",
-            rejected: "dos-badge-danger",
             void: "dos-badge-danger",
             refunded: "dos-badge-danger",
             inactive: "dos-badge-danger",
@@ -88,77 +86,6 @@
         });
     }
 
-    function promptDialog(options) {
-        const settings = {
-            title: "Enter details",
-            message: "",
-            label: "Input",
-            placeholder: "",
-            defaultValue: "",
-            confirmLabel: "Submit",
-            required: false,
-            danger: false,
-            maxLength: 255,
-            ...options
-        };
-        return new Promise(resolve => {
-            const backdrop = document.createElement("div");
-            backdrop.className = "dos-modal-backdrop";
-            backdrop.innerHTML = `
-                <div class="dos-modal" role="dialog" aria-modal="true" aria-labelledby="dos-prompt-title">
-                    <div class="dos-modal-header">
-                        <h2 class="h6 mb-0" id="dos-prompt-title">${escapeHTML(settings.title)}</h2>
-                        <button type="button" class="btn-close" data-prompt="cancel" aria-label="Close"></button>
-                    </div>
-                    <form id="dosPromptForm">
-                        <div class="dos-modal-body">
-                            ${settings.message ? `<p class="small text-secondary mb-2">${escapeHTML(settings.message)}</p>` : ""}
-                            <label class="dos-label" for="dosPromptInput">${escapeHTML(settings.label)}</label>
-                            <input class="dos-field" id="dosPromptInput" type="text"
-                                   value="${escapeHTML(settings.defaultValue)}"
-                                   placeholder="${escapeHTML(settings.placeholder)}"
-                                   maxlength="${Number(settings.maxLength || 255)}"
-                                   ${settings.required ? "required" : ""}>
-                            <div class="small text-danger mt-2 d-none" id="dosPromptErr"></div>
-                        </div>
-                        <div class="dos-modal-footer">
-                            <button type="button" class="dos-btn" data-prompt="cancel">Cancel</button>
-                            <button type="submit" class="dos-btn ${settings.danger ? "dos-btn-danger" : "dos-btn-primary"}">${escapeHTML(settings.confirmLabel)}</button>
-                        </div>
-                    </form>
-                </div>`;
-            document.body.appendChild(backdrop);
-            const input = backdrop.querySelector("#dosPromptInput");
-            const err = backdrop.querySelector("#dosPromptErr");
-            requestAnimationFrame(() => {
-                backdrop.classList.add("is-open");
-                input?.focus();
-                input?.select();
-            });
-            const close = result => {
-                backdrop.classList.remove("is-open");
-                window.setTimeout(() => backdrop.remove(), 120);
-                resolve(result);
-            };
-            backdrop.addEventListener("click", event => {
-                if (event.target.closest('[data-prompt="cancel"]') || event.target === backdrop) {
-                    close(null);
-                }
-            });
-            backdrop.querySelector("#dosPromptForm").addEventListener("submit", event => {
-                event.preventDefault();
-                const val = String(input.value || "").trim();
-                if (settings.required && !val) {
-                    err.textContent = `${settings.label} is required.`;
-                    err.classList.remove("d-none");
-                    input.focus();
-                    return;
-                }
-                close(val || settings.defaultValue || "");
-            });
-        });
-    }
-
     function loadingMarkup(message = "Loading...") {
         return `<div class="dos-loading"><span class="spinner-border spinner-border-sm me-2"></span>${escapeHTML(message)}</div>`;
     }
@@ -172,7 +99,6 @@
         badge,
         toast,
         confirmDialog,
-        promptDialog,
         loadingMarkup,
         emptyMarkup
     };

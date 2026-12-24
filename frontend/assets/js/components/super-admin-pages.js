@@ -1,13 +1,11 @@
 (function () {
     "use strict";
 
-    const ui = () => window.DiningOSUI;
-    const repos = () => window.DiningOSRealRepositories;
-
-    function esc(value) {
-        return String(value ?? "").replace(/[&<>"']/g, c => ({
-            "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-        })[c]);
+    function escapeHTML(value) {
+        return String(value ?? "").replace(/[&<>"']/g, char => ({
+            "&": "&amp;", "<": "&lt;", ">": "&gt;",
+            '"': "&quot;", "'": "&#39;"
+        })[char]);
     }
 
     function money(value) {
@@ -18,1126 +16,628 @@
 
     function badge(status) {
         const value = String(status || "").toLowerCase();
-        const success = ["active", "paid", "resolved", "sent", "approved", "closed"].includes(value);
-        const warning = ["trial", "scheduled", "open", "pending", "in_progress"].includes(value);
-        const danger = ["suspended", "expired", "failed", "cancelled", "rejected", "inactive"].includes(value);
+        const success = ["active","paid","resolved","sent"].includes(value);
+        const warning = ["trial","scheduled","open"].includes(value);
+        const danger = ["suspended","expired","failed","cancelled"].includes(value);
         const cls = success ? "dos-badge-success"
             : warning ? "dos-badge-warning"
             : danger ? "dos-badge-danger" : "dos-badge-neutral";
-        return `<span class="dos-badge ${cls}">${esc(value.replace(/_/g, " "))}</span>`;
+        return `<span class="dos-badge ${cls}">${escapeHTML(value.replace(/_/g," "))}</span>`;
     }
 
     function header(title, kicker, action = "") {
         return `<div class="super-page-header">
-            <div><div class="super-kicker">${esc(kicker)}</div>
-                <h1 class="super-page-title">${esc(title)}</h1></div>
-            <div>${action}</div>
+            <div><div class="super-kicker">${escapeHTML(kicker)}</div>
+                <h1 class="super-page-title">${escapeHTML(title)}</h1></div>
+            ${action}
         </div>`;
-    }
-
-    function stat(label, value) {
-        return `<div class="dos-card dos-stat">
-            <div class="dos-stat-label">${esc(label)}</div>
-            <div class="dos-stat-value" style="font-size:21px">${esc(value)}</div>
-        </div>`;
-    }
-
-    function modalBackdrop(id, title, bodyHtml, footerHtml) {
-        return `<div class="dos-modal-backdrop" id="${id}" role="dialog" aria-modal="true">
-            <div class="dos-modal">
-                <div class="dos-modal-header">
-                    <h2 class="h6 mb-0" id="${id}Title">${esc(title)}</h2>
-                    <button type="button" class="btn-close" data-close-modal aria-label="Close"></button>
-                </div>
-                <div class="dos-modal-body" id="${id}Body">${bodyHtml}</div>
-                ${footerHtml ? `<div class="dos-modal-footer">${footerHtml}</div>` : ""}
-            </div>
-        </div>`;
-    }
-
-    function bindCloseModals(root = document) {
-        root.querySelectorAll("[data-close-modal]").forEach(btn => {
-            btn.addEventListener("click", () => btn.closest(".dos-modal-backdrop")?.classList.remove("is-open"));
-        });
-        root.querySelectorAll(".dos-modal-backdrop").forEach(m => {
-            m.addEventListener("click", e => { if (e.target === m) m.classList.remove("is-open"); });
-        });
-    }
-
-    function downloadCsv(filename, headers, rows) {
-        const encode = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
-        const lines = [headers.map(encode).join(",")].concat(rows.map(r => r.map(encode).join(",")));
-        const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(url);
-    }
-
-    function showTemporaryPasswordModal(title, subtitle, email, temporaryPassword) {
-        return new Promise(resolve => {
-            const backdrop = document.createElement("div");
-            backdrop.className = "dos-modal-backdrop";
-            backdrop.innerHTML = `
-                <div class="dos-modal" role="dialog" aria-modal="true">
-                    <div class="dos-modal-header">
-                        <h2 class="h6 mb-0">${esc(title)}</h2>
-                        <button type="button" class="btn-close" data-close-secret aria-label="Close"></button>
-                    </div>
-                    <div class="dos-modal-body">
-                        <p class="small mb-3">${esc(subtitle)}</p>
-                        ${email ? `<div class="small mb-2"><span class="text-secondary">Account Email:</span> <code>${esc(email)}</code></div>` : ""}
-                        <div class="p-3 rounded border bg-light d-flex align-items-center justify-content-between gap-2">
-                            <code class="fs-6 user-select-all" id="dosTempPwdCode">${esc(temporaryPassword)}</code>
-                            <button type="button" class="dos-btn btn-sm" id="dosCopySecretBtn"><i class="bi bi-clipboard"></i>Copy</button>
-                        </div>
-                        <div class="small text-secondary mt-3">
-                            Share this one-time temporary password through a secure out-of-band channel. It is displayed once and must be changed on first sign-in.
-                        </div>
-                    </div>
-                    <div class="dos-modal-footer">
-                        <button type="button" class="dos-btn dos-btn-primary" data-close-secret>Done</button>
-                    </div>
-                </div>`;
-            document.body.appendChild(backdrop);
-            requestAnimationFrame(() => backdrop.classList.add("is-open"));
-            backdrop.querySelector("#dosCopySecretBtn").addEventListener("click", async () => {
-                try {
-                    await navigator.clipboard.writeText(temporaryPassword);
-                    ui().toast("Temporary password copied.", "success");
-                } catch {
-                    ui().toast("Select and copy the password manually.", "neutral");
-                }
-            });
-            backdrop.addEventListener("click", e => {
-                if (!e.target.closest("[data-close-secret]") && e.target !== backdrop) return;
-                backdrop.classList.remove("is-open");
-                window.setTimeout(() => backdrop.remove(), 120);
-                resolve();
-            });
-        });
     }
 
     async function dashboard() {
         const content = document.getElementById("superContent");
-        content.innerHTML = ui().loadingMarkup("Loading platform dashboard...");
-        try {
-            const res = await repos().superAdmin.dashboard();
-            const s = res.summary || {};
-            const plans = res.planDistribution || [];
-            const maxPlan = Math.max(1, ...plans.map(p => Number(p.count || 0)));
-            const recent = res.recentActivity || [];
-            content.innerHTML = header("Platform Dashboard", "Overview") + `
-                <div class="super-stat-grid mb-4">
-                    ${stat("Total restaurants", s.totalRestaurants || 0)}
-                    ${stat("Active restaurants", s.activeRestaurants || 0)}
-                    ${stat("Inactive / Suspended", `${s.inactiveRestaurants || 0} / ${s.suspendedRestaurants || 0}`)}
-                    ${stat("Total users", s.totalUsers || 0)}
-                    ${stat("Trial subscriptions", s.trialSubscriptions || 0)}
-                    ${stat("Active subscriptions", s.activeSubscriptions || 0)}
-                    ${stat("Platform revenue", money(s.platformRevenue || 0))}
-                    ${stat("Monthly recurring", money(s.monthlyRecurring || 0))}
-                </div>
-                <div class="super-table-grid">
-                    <section class="dos-panel super-span-8">
-                        <div class="d-flex justify-content-between mb-3">
-                            <h2 class="h6 fw-bold mb-0">Subscription plan distribution</h2>
-                            <span class="dos-badge dos-badge-success">Live</span>
-                        </div>
-                        ${plans.length ? plans.map(p => {
-                            const pct = Math.max(4, Math.round((Number(p.count || 0) / maxPlan) * 100));
-                            return `<div class="d-flex align-items-center gap-3 py-2">
-                                <span style="width:120px" class="small">${esc(p.plan)}</span>
-                                <div class="flex-grow-1" style="height:8px;background:#eef0ec;border-radius:4px">
-                                    <div style="height:8px;width:${pct}%;background:#5e645f;border-radius:4px"></div>
-                                </div>
-                                <strong class="small">${Number(p.count || 0)}</strong>
-                            </div>`;
-                        }).join("") : ui().emptyMarkup("No active subscriptions yet.")}
-                    </section>
-                    <section class="dos-panel super-span-4">
-                        <h2 class="h6 fw-bold mb-3">Recent platform activity</h2>
-                        ${recent.length ? recent.map(item => `
-                            <div class="border-bottom py-2">
-                                <div class="small fw-semibold">${esc(item.action)}</div>
-                                <div class="text-secondary small">${esc(item.actor || "system")} · ${esc(item.restaurantName || item.target || "")}</div>
-                                <div class="text-secondary small">${esc(item.timestamp || "")}</div>
-                            </div>`).join("") : ui().emptyMarkup("No recent audit events.")}
-                    </section>
-                </div>`;
-        } catch (err) {
-            content.innerHTML = `<div class="alert alert-danger">${esc(err.message)}</div>`;
-        }
-    }
-
-    async function analytics() {
-        const content = document.getElementById("superContent");
-        content.innerHTML = ui().loadingMarkup("Loading platform analytics...");
-        try {
-            const [dash, restRes, billRes] = await Promise.all([
-                repos().superAdmin.dashboard(),
-                repos().restaurants.list(),
-                repos().superAdmin.billing()
-            ]);
-            const s = dash.summary || {};
-            const growth = dash.restaurantGrowth || [];
-            const restaurants = restRes.restaurants || [];
-            const payments = billRes.payments || [];
-            const maxGrowth = Math.max(1, ...growth.map(g => Number(g.count || 0)));
-
-            content.innerHTML = header("Platform Analytics", "Overview",
-                `<button type="button" class="dos-btn" id="saExportAnalytics"><i class="bi bi-download"></i>Export summary CSV</button>`) + `
-                <div class="super-stat-grid mb-4">
-                    ${stat("Total restaurants", s.totalRestaurants || 0)}
-                    ${stat("Active subscriptions", s.activeSubscriptions || 0)}
-                    ${stat("Expired subscriptions", s.expiredSubscriptions || 0)}
-                    ${stat("Monthly recurring", money(s.monthlyRecurring || 0))}
-                    ${stat("Collected revenue", money(s.platformRevenue || 0))}
-                    ${stat("Recorded payments", payments.length)}
-                </div>
-                <div class="super-table-grid">
-                    <section class="dos-panel super-span-6">
-                        <h2 class="h6 fw-bold mb-3">Restaurant onboarding by month</h2>
-                        ${growth.length ? growth.map(g => {
-                            const pct = Math.max(6, Math.round((Number(g.count || 0) / maxGrowth) * 100));
-                            return `<div class="d-flex align-items-center gap-3 py-2">
-                                <span style="width:90px" class="small">${esc(g.month)}</span>
-                                <div class="flex-grow-1" style="height:10px;background:#eef0ec;border-radius:4px">
-                                    <div style="height:10px;width:${pct}%;background:#2f5e48;border-radius:4px"></div>
-                                </div>
-                                <strong class="small">${Number(g.count || 0)}</strong>
-                            </div>`;
-                        }).join("") : ui().emptyMarkup("No onboarding history available.")}
-                    </section>
-                    <section class="dos-panel super-span-6">
-                        <h2 class="h6 fw-bold mb-3">Restaurants by plan</h2>
-                        ${(dash.planDistribution || []).length ? (dash.planDistribution || []).map(p => `
-                            <div class="d-flex justify-content-between border-bottom py-2 small">
-                                <span>${esc(p.plan)}</span><strong>${Number(p.count || 0)} restaurants</strong>
-                            </div>`).join("") : ui().emptyMarkup("No subscription plans assigned.")}
-                    </section>
-                </div>`;
-
-            document.getElementById("saExportAnalytics").addEventListener("click", () => {
-                downloadCsv("diningos-platform-restaurants.csv",
-                    ["ID", "Restaurant", "Plan", "Status", "Users", "Branches", "MRR", "Created"],
-                    restaurants.map(r => [r.id, r.name, r.plan, r.status, r.userCount, r.branchCount, r.mrr, r.createdAt]));
-            });
-        } catch (err) {
-            content.innerHTML = `<div class="alert alert-danger">${esc(err.message)}</div>`;
-        }
-    }
-
-    async function restaurantsPage() {
-        const content = document.getElementById("superContent");
-        content.innerHTML = header("All Restaurants", "Restaurants",
-            `<a class="dos-btn dos-btn-primary" href="super-onboarding.html"><i class="bi bi-plus-circle"></i>Add Restaurant</a>`) + `
-            <section class="dos-panel">
-                <div class="dos-toolbar">
-                    <div class="dos-search-wrap"><input type="search" id="restSearch" class="dos-search" placeholder="Search restaurants by name or email"></div>
-                    <select id="restStatus" class="dos-select" style="width:auto">
-                        <option value="">All statuses</option>
-                        <option value="active">Active</option>
-                        <option value="inactive">Inactive</option>
-                        <option value="suspended">Suspended</option>
-                    </select>
-                </div>
-                <div id="restTable" class="table-responsive">${ui().loadingMarkup()}</div>
-            </section>
-            ${modalBackdrop("restDetailModal", "Restaurant Details", "", "")}`;
-        bindCloseModals(content);
-
-        let allRows = [];
-        async function load() {
-            const target = document.getElementById("restTable");
-            try {
-                const res = await repos().restaurants.list();
-                allRows = res.restaurants || [];
-                renderRows();
-            } catch (err) {
-                target.innerHTML = `<div class="alert alert-danger">${esc(err.message)}</div>`;
-            }
-        }
-
-        function renderRows() {
-            const q = document.getElementById("restSearch").value.trim().toLowerCase();
-            const st = document.getElementById("restStatus").value;
-            const rows = allRows.filter(r =>
-                (!st || r.status === st) &&
-                `${r.name} ${r.email} ${r.slug} ${r.plan}`.toLowerCase().includes(q));
-            const target = document.getElementById("restTable");
-            if (!rows.length) { target.innerHTML = ui().emptyMarkup("No restaurants match your filters."); return; }
-            target.innerHTML = `<table class="dos-table">
-                <thead><tr><th>Restaurant</th><th>Contact</th><th>Plan</th><th>Branches / Users</th><th>MRR</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
-                <tbody>${rows.map(r => `<tr>
-                    <td><strong>${esc(r.name)}</strong><div class="small text-secondary">${esc(r.slug)}</div></td>
-                    <td class="small">${esc(r.email)}<div>${esc(r.phone || "")}</div></td>
-                    <td>${esc(r.plan || "Trial")}</td>
-                    <td class="small">${Number(r.branchCount || 1)} branches · ${Number(r.userCount || 0)} users</td>
-                    <td>${money(r.mrr || 0)}</td>
-                    <td>${badge(r.status)}</td>
-                    <td class="text-end text-nowrap">
-                        <button type="button" class="dos-btn btn-sm" data-view="${r.id}">Details / Edit</button>
-                        ${r.status !== "active" ? `<button type="button" class="dos-btn btn-sm" data-status="${r.id}" data-next="active">Activate</button>` : ""}
-                        ${r.status === "active" ? `<button type="button" class="dos-btn btn-sm" data-status="${r.id}" data-next="inactive">Deactivate</button>` : ""}
-                        ${r.status !== "suspended" ? `<button type="button" class="dos-btn btn-sm dos-btn-danger" data-status="${r.id}" data-next="suspended">Suspend</button>` : ""}
-                    </td>
-                </tr>`).join("")}</tbody></table>`;
-
-            target.querySelectorAll("[data-view]").forEach(btn => btn.addEventListener("click", () => openDetails(btn.dataset.view)));
-            target.querySelectorAll("[data-status]").forEach(btn => btn.addEventListener("click", async () => {
-                const next = btn.dataset.next;
-                const ok = await ui().confirmDialog({
-                    title: `${next.charAt(0).toUpperCase() + next.slice(1)} restaurant`,
-                    message: next === "suspended"
-                        ? "Suspending this restaurant will immediately revoke all active user sessions for its staff."
-                        : `Change this restaurant's status to ${next}?`,
-                    confirmLabel: "Confirm",
-                    danger: next === "suspended"
-                });
-                if (!ok) return;
-                await repos().restaurants.update(btn.dataset.status, { status: next });
-                ui().toast(`Restaurant updated to ${next}.`, "success");
-                load();
-            }));
-        }
-
-        async function openDetails(id) {
-            const modal = document.getElementById("restDetailModal");
-            const body = document.getElementById("restDetailModalBody");
-            body.innerHTML = ui().loadingMarkup("Loading restaurant details...");
-            modal.classList.add("is-open");
-            try {
-                const res = await repos().restaurants.get(id);
-                const d = res.data || {};
-                const users = d.users || [];
-                document.getElementById("restDetailModalTitle").textContent = d.name || "Restaurant Details";
-                body.innerHTML = `
-                    <form id="restEditForm" class="row g-3 mb-4">
-                        <div class="col-md-6"><label class="dos-label">Name *</label><input class="dos-field" name="name" required value="${esc(d.name)}"></div>
-                        <div class="col-md-6"><label class="dos-label">Status</label>
-                            <select class="dos-select" name="status">
-                                <option value="active" ${d.status === "active" ? "selected" : ""}>active</option>
-                                <option value="inactive" ${d.status === "inactive" ? "selected" : ""}>inactive</option>
-                                <option value="suspended" ${d.status === "suspended" ? "selected" : ""}>suspended</option>
-                            </select>
-                        </div>
-                        <div class="col-md-6"><label class="dos-label">Email *</label><input class="dos-field" name="email" type="email" required value="${esc(d.email)}"></div>
-                        <div class="col-md-6"><label class="dos-label">Phone</label><input class="dos-field" name="phone" value="${esc(d.phone || "")}"></div>
-                        <div class="col-md-6"><label class="dos-label">Tax Number</label><input class="dos-field" name="taxNumber" value="${esc(d.taxNumber || "")}"></div>
-                        <div class="col-md-6"><label class="dos-label">Currency</label><input class="dos-field" name="currencyCode" maxlength="3" value="${esc(d.currencyCode || "INR")}"></div>
-                        <div class="col-12"><label class="dos-label">Address</label><textarea class="dos-field" name="address" rows="2">${esc(d.address || "")}</textarea></div>
-                        <div class="col-12 d-flex justify-content-end"><button type="submit" class="dos-btn dos-btn-primary">Save Changes</button></div>
-                    </form>
-                    <h3 class="h6 fw-bold border-top pt-3">Restaurant Users (${users.length})</h3>
-                    ${users.length ? `<table class="dos-table">
-                        <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th></tr></thead>
-                        <tbody>${users.map(u => `<tr><td>${esc(u.name)}</td><td class="small">${esc(u.email)}</td><td>${esc(u.role)}</td><td>${badge(u.status)}</td></tr>`).join("")}</tbody>
-                    </table>` : ui().emptyMarkup("No users recorded.")}`;
-                document.getElementById("restEditForm").addEventListener("submit", async e => {
-                    e.preventDefault();
-                    const fd = new FormData(e.currentTarget);
-                    await repos().restaurants.update(id, {
-                        name: fd.get("name"), status: fd.get("status"), email: fd.get("email"),
-                        phone: fd.get("phone"), taxNumber: fd.get("taxNumber"),
-                        currencyCode: fd.get("currencyCode"), address: fd.get("address")
-                    });
-                    modal.classList.remove("is-open");
-                    ui().toast("Restaurant updated.", "success");
-                    load();
-                });
-            } catch (err) {
-                body.innerHTML = `<div class="alert alert-danger">${esc(err.message)}</div>`;
-            }
-        }
-
-        document.getElementById("restSearch").addEventListener("input", renderRows);
-        document.getElementById("restStatus").addEventListener("change", renderRows);
-        load();
-    }
-
-    async function onboardingPage() {
-        const content = document.getElementById("superContent");
-        content.innerHTML = header("Add Restaurant", "Provisioning") + ui().loadingMarkup("Loading subscription plans...");
-        let plans = [];
-        try {
-            const pRes = await repos().superAdmin.plans();
-            plans = (pRes.plans || []).filter(p => p.isActive !== false);
-        } catch (err) {
-            plans = [{ name: "Trial" }, { name: "Monthly" }, { name: "Annual" }];
-        }
-        content.innerHTML = header("Add Restaurant", "Provisioning") + `
-            <section class="dos-panel" style="max-width:760px">
-                <p class="small text-secondary mb-4">Creates the restaurant tenant, default Main Branch, initial subscription, default settings, and first Restaurant Admin account with a forced password reset on initial login.</p>
-                <form id="onboardingForm" class="row g-3">
-                    <div class="col-md-6"><label class="dos-label">Restaurant Name *</label><input class="dos-field" name="restaurantName" required maxlength="150"></div>
-                    <div class="col-md-6"><label class="dos-label">Business Email *</label><input class="dos-field" name="restaurantEmail" type="email" required></div>
-                    <div class="col-md-6"><label class="dos-label">Phone</label><input class="dos-field" name="restaurantPhone"></div>
-                    <div class="col-md-6"><label class="dos-label">Tax / GSTIN Number</label><input class="dos-field" name="taxNumber"></div>
-                    <div class="col-md-6"><label class="dos-label">Currency Code</label><input class="dos-field" name="currencyCode" value="INR" maxlength="3"></div>
-                    <div class="col-md-6"><label class="dos-label">Subscription Plan</label>
-                        <select class="dos-select" name="plan">
-                            ${plans.map(p => `<option value="${esc(p.name)}">${esc(p.name)}${p.price ? ` (${money(p.price)}/${esc(p.billingCycle || "cycle")})` : ""}</option>`).join("")}
-                        </select>
+        const data = window.SuperAdminDemoData;
+        const active = data.restaurants.filter(r => r.status === "active").length;
+        const trial = data.restaurants.filter(r => r.status === "trial").length;
+        const suspended = data.restaurants.filter(r => r.status === "suspended").length;
+        const expired = data.subscriptions.filter(s => s.status === "expired").length;
+        const mrr = data.restaurants.reduce((sum, r) => sum + r.mrr, 0);
+        content.innerHTML = header("Platform Dashboard", "Overview") + `
+            <div class="super-stat-grid mb-4">
+                ${stat("Total restaurants", data.restaurants.length)}
+                ${stat("Active", active)}
+                ${stat("Trial", trial)}
+                ${stat("Suspended", suspended)}
+                ${stat("Expired", expired)}
+                ${stat("Monthly recurring", money(mrr))}
+            </div>
+            <div class="super-table-grid">
+                <section class="dos-panel super-span-8">
+                    <div class="d-flex justify-content-between mb-3">
+                        <h2 class="h6 fw-bold mb-0">Subscription distribution</h2>
+                        <span class="dos-badge">Demo</span>
                     </div>
-                    <div class="col-12"><label class="dos-label">Address</label><textarea class="dos-field" name="address" rows="2"></textarea></div>
-                    <div class="col-12 border-top pt-3"><h2 class="h6 fw-bold mb-0">Initial Restaurant Admin</h2></div>
-                    <div class="col-md-6"><label class="dos-label">Admin Full Name *</label><input class="dos-field" name="adminName" required></div>
-                    <div class="col-md-6"><label class="dos-label">Admin Email *</label><input class="dos-field" name="adminEmail" type="email" required></div>
-                    <div class="col-12 d-flex gap-2 justify-content-end">
-                        <a class="dos-btn" href="super-restaurants.html">Cancel</a>
-                        <button type="submit" class="dos-btn dos-btn-primary" id="onboardSubmit">Provision Restaurant</button>
-                    </div>
-                </form>
-                <div id="onboardingResult" class="mt-4 d-none"></div>
-            </section>`;
-
-        document.getElementById("onboardingForm").addEventListener("submit", async e => {
-            e.preventDefault();
-            const btn = document.getElementById("onboardSubmit");
-            btn.disabled = true;
-            const fd = new FormData(e.currentTarget);
-            const payload = Object.fromEntries(fd.entries());
-            try {
-                const res = await repos().restaurants.create(payload);
-                const d = res.data || res;
-                const box = document.getElementById("onboardingResult");
-                box.className = "alert alert-success mt-4";
-                box.innerHTML = `<strong>Restaurant provisioned (${esc(d.slug)})</strong>
-                    <div class="small mt-2">Admin email: <code>${esc(d.adminEmail)}</code></div>
-                    <div class="small mt-2 d-flex align-items-center gap-2 flex-wrap">
-                        <span>One-time temporary password:</span>
-                        <code class="fs-6 user-select-all">${esc(d.temporaryPassword)}</code>
-                        <button type="button" class="dos-btn btn-sm" id="copyOnboardPwd"><i class="bi bi-clipboard"></i>Copy</button>
-                    </div>
-                    <div class="small text-secondary mt-2">Share this temporary password securely. It is shown once and must be changed on first sign-in.</div>`;
-                document.getElementById("copyOnboardPwd")?.addEventListener("click", async () => {
-                    try { await navigator.clipboard.writeText(d.temporaryPassword || ""); ui().toast("Password copied.", "success"); } catch {}
-                });
-                e.currentTarget.reset();
-                ui().toast("Restaurant provisioned successfully.", "success");
-            } catch (err) {
-                ui().toast(err.message || "Failed to provision restaurant.", "danger");
-            } finally {
-                btn.disabled = false;
-            }
-        });
+                    ${data.plans.map(plan => {
+                        const count = data.subscriptions.filter(s => s.plan === plan.name).length;
+                        return `<div class="d-flex align-items-center gap-3 py-2">
+                            <span style="width:90px" class="small">${escapeHTML(plan.name)}</span>
+                            <div class="flex-grow-1" style="height:8px;background:#eef0ec;border-radius:4px">
+                                <div style="height:8px;width:${count ? count * 24 : 4}%;max-width:100%;background:#5e645f;border-radius:4px"></div>
+                            </div>
+                            <strong class="small">${count}</strong>
+                        </div>`;
+                    }).join("")}
+                </section>
+                <section class="dos-panel super-span-4">
+                    <h2 class="h6 fw-bold mb-3">Recent platform activity</h2>
+                    ${data.audit.map(item =>
+                        `<div class="border-bottom py-3">
+                            <div class="small fw-semibold">${escapeHTML(item.action)}</div>
+                            <div class="text-secondary small">${escapeHTML(item.actor)} · ${escapeHTML(item.target)}</div>
+                            <div class="text-secondary small mt-1">${escapeHTML(item.timestamp)}</div>
+                        </div>`).join("")}
+                </section>
+            </div>`;
     }
 
-    async function applicationsPage() {
-        const content = document.getElementById("superContent");
-        content.innerHTML = header("Restaurant Applications", "Restaurants") + `
-            <section class="dos-panel">
-                <div class="dos-toolbar">
-                    <select id="appStatusFilter" class="dos-select" style="width:auto">
-                        <option value="">All statuses</option>
-                        <option value="pending">Pending</option>
-                        <option value="approved">Approved</option>
-                        <option value="rejected">Rejected</option>
-                    </select>
-                </div>
-                <div id="appTable" class="table-responsive">${ui().loadingMarkup()}</div>
-            </section>`;
-        async function load() {
-            const target = document.getElementById("appTable");
-            const status = document.getElementById("appStatusFilter").value;
-            try {
-                const res = await repos().superAdmin.applications({ status });
-                const rows = res.applications || [];
-                if (!rows.length) { target.innerHTML = ui().emptyMarkup("No restaurant applications found."); return; }
-                target.innerHTML = `<table class="dos-table">
-                    <thead><tr><th>Ref</th><th>Restaurant</th><th>Applicant</th><th>Plan</th><th>Submitted</th><th>Status</th><th class="text-end">Action</th></tr></thead>
-                    <tbody>${rows.map(a => `<tr>
-                        <td><code>${esc(a.referenceCode || `#${a.id}`)}</code></td>
-                        <td><strong>${esc(a.restaurantName)}</strong><div class="small text-secondary">${esc(a.businessEmail)} · ${esc(a.phone || "")}</div></td>
-                        <td class="small">${esc(a.applicantName)}<div>${esc(a.applicantEmail)}</div></td>
-                        <td>${esc(a.plan || "Trial")}</td>
-                        <td class="small">${esc(a.createdAt)}</td>
-                        <td>${badge(a.status)}</td>
-                        <td class="text-end text-nowrap">${a.status === "pending" ? `
-                            <button type="button" class="dos-btn btn-sm dos-btn-primary" data-review="${a.id}" data-decision="approved">Approve</button>
-                            <button type="button" class="dos-btn btn-sm dos-btn-danger" data-review="${a.id}" data-decision="rejected">Reject</button>`
-                            : `<span class="small text-secondary">${esc(a.reviewNotes || "Reviewed")}</span>`}</td>
-                    </tr>`).join("")}</tbody></table>`;
-                target.querySelectorAll("[data-review]").forEach(btn => btn.addEventListener("click", async () => {
-                    const decision = btn.dataset.decision;
-                    const isApprove = decision === "approved";
-                    const ok = await ui().confirmDialog({
-                        title: `${isApprove ? "Approve" : "Reject"} application`,
-                        message: isApprove
-                            ? "Approving creates the restaurant tenant, default branch, and Restaurant Admin account."
-                            : "Reject this restaurant application?",
-                        confirmLabel: isApprove ? "Approve & Provision" : "Reject",
-                        danger: !isApprove
-                    });
-                    if (!ok) return;
-                    try {
-                        const out = await repos().superAdmin.reviewApplication(btn.dataset.review, {
-                            decision,
-                            reviewNotes: `Reviewed via Super Admin console (${decision})`
-                        });
-                        const data = out.data || out;
-                        if (data.temporaryPassword) {
-                            await showTemporaryPasswordModal(
-                                "Application Approved",
-                                "Restaurant provisioned successfully.",
-                                data.adminEmail,
-                                data.temporaryPassword
-                            );
-                        } else {
-                            ui().toast(`Application ${decision}.`, "success");
-                        }
-                        load();
-                    } catch (err) {
-                        ui().toast(err.message || "Unable to process application review.", "danger");
-                    }
-                }));
-            } catch (err) { target.innerHTML = `<div class="alert alert-danger">${esc(err.message)}</div>`; }
-        }
-        document.getElementById("appStatusFilter").addEventListener("change", load);
-        load();
+    function stat(label, value) {
+        return `<div class="dos-card dos-stat">
+            <div class="dos-stat-label">${escapeHTML(label)}</div>
+            <div class="dos-stat-value" style="font-size:21px">${escapeHTML(value)}</div>
+        </div>`;
     }
 
-    async function plansPage() {
-        const content = document.getElementById("superContent");
-        content.innerHTML = header("Subscription Plans", "Subscriptions & Billing",
-            `<button type="button" class="dos-btn dos-btn-primary" id="planAddBtn"><i class="bi bi-plus-lg"></i>New Plan</button>`) + `
-            <section class="dos-panel"><div id="plansTable" class="table-responsive">${ui().loadingMarkup()}</div></section>
-            ${modalBackdrop("planModal", "Subscription Plan", `
-                <form id="planForm" class="row g-3">
-                    <div class="col-md-6"><label class="dos-label">Name *</label><input class="dos-field" name="name" required></div>
-                    <div class="col-md-6"><label class="dos-label">Code *</label><input class="dos-field" name="code" required></div>
-                    <div class="col-md-4"><label class="dos-label">Price (INR)</label><input class="dos-field" name="price" type="number" step="0.01" min="0" value="0"></div>
-                    <div class="col-md-4"><label class="dos-label">Cycle</label>
-                        <select class="dos-select" name="billingCycle">
-                            <option value="trial">trial</option><option value="monthly">monthly</option><option value="annual">annual</option>
-                        </select>
-                    </div>
-                    <div class="col-md-4"><label class="dos-label">Duration (days)</label><input class="dos-field" name="durationDays" type="number" min="1" value="30"></div>
-                    <div class="col-md-4"><label class="dos-label">Trial days</label><input class="dos-field" name="trialDays" type="number" min="0" value="0"></div>
-                    <div class="col-md-4"><label class="dos-label">Max Branches</label><input class="dos-field" name="maxBranches" type="number" min="1" value="5"></div>
-                    <div class="col-md-4"><label class="dos-label">Max Users</label><input class="dos-field" name="maxUsers" type="number" min="1" value="25"></div>
-                    <div class="col-12"><label class="dos-label">Features JSON</label><textarea class="dos-field" name="featuresJson" rows="2">["pos","kds","qr","inventory","reports"]</textarea></div>
-                    <div class="col-12"><label class="form-check"><input type="checkbox" class="form-check-input" name="isActive" checked> Active plan</label></div>
-                    <div class="col-12 d-flex justify-content-end gap-2"><button type="button" class="dos-btn" data-close-modal>Cancel</button><button type="submit" class="dos-btn dos-btn-primary">Save Plan</button></div>
-                </form>`, "")}`;
-        bindCloseModals(content);
-        let editingId = null;
-        let allPlans = [];
-
-        async function load() {
-            const target = document.getElementById("plansTable");
-            const res = await repos().superAdmin.plans();
-            allPlans = res.plans || [];
-            target.innerHTML = `<table class="dos-table">
-                <thead><tr><th>Plan</th><th>Code</th><th>Price</th><th>Cycle / Days</th><th>Limits</th><th>Status</th><th class="text-end">Action</th></tr></thead>
-                <tbody>${allPlans.map(p => `<tr>
-                    <td><strong>${esc(p.name)}</strong></td>
-                    <td><code>${esc(p.code)}</code></td>
-                    <td>${money(p.price)}</td>
-                    <td>${esc(p.billingCycle)} · ${p.durationDays}d (${p.trialDays}d trial)</td>
-                    <td class="small">${p.maxBranches} branches · ${p.maxUsers} users</td>
-                    <td>${badge(p.isActive ? "active" : "inactive")}</td>
-                    <td class="text-end"><button type="button" class="dos-btn btn-sm" data-edit-plan="${p.id}">Edit</button></td>
-                </tr>`).join("")}</tbody></table>`;
-            target.querySelectorAll("[data-edit-plan]").forEach(btn => btn.addEventListener("click", () => {
-                const p = allPlans.find(x => String(x.id) === btn.dataset.editPlan);
-                if (!p) return;
-                editingId = p.id;
-                const f = document.getElementById("planForm");
-                f.name.value = p.name || "";
-                f.code.value = p.code || "";
-                f.price.value = p.price ?? 0;
-                f.billingCycle.value = p.billingCycle || "monthly";
-                f.durationDays.value = p.durationDays ?? 30;
-                f.trialDays.value = p.trialDays ?? 0;
-                f.maxBranches.value = p.maxBranches ?? 5;
-                f.maxUsers.value = p.maxUsers ?? 25;
-                f.featuresJson.value = p.featuresJson || "[]";
-                f.isActive.checked = p.isActive !== false;
-                document.getElementById("planModalTitle").textContent = `Edit ${p.name}`;
-                document.getElementById("planModal").classList.add("is-open");
-            }));
-        }
-
-        document.getElementById("planAddBtn").addEventListener("click", () => {
-            editingId = null;
-            document.getElementById("planForm").reset();
-            document.getElementById("planModalTitle").textContent = "Create Subscription Plan";
-            document.getElementById("planModal").classList.add("is-open");
-        });
-        document.getElementById("planForm").addEventListener("submit", async e => {
-            e.preventDefault();
-            const f = e.currentTarget;
-            await repos().superAdmin.savePlan(editingId, {
-                name: f.name.value.trim(), code: f.code.value.trim(),
-                price: Number(f.price.value || 0), billingCycle: f.billingCycle.value,
-                durationDays: Number(f.durationDays.value || 30), trialDays: Number(f.trialDays.value || 0),
-                maxBranches: Number(f.maxBranches.value || 1), maxUsers: Number(f.maxUsers.value || 5),
-                featuresJson: f.featuresJson.value.trim(), isActive: f.isActive.checked
-            });
-            document.getElementById("planModal").classList.remove("is-open");
-            ui().toast("Plan saved.", "success");
-            load();
-        });
-        load();
-    }
-
-    async function subscriptionsPage(mode = "subscriptions") {
-        const isRenewals = mode === "renewals";
-        const content = document.getElementById("superContent");
-        content.innerHTML = header(isRenewals ? "Renewals & Expiry" : "Subscriptions", "Subscriptions & Billing",
-            `<button type="button" class="dos-btn dos-btn-primary" id="subAddBtn"><i class="bi bi-plus-lg"></i>Assign Subscription</button>`) + `
-            <section class="dos-panel">
-                <div class="dos-toolbar">
-                    <select id="subStatusFilter" class="dos-select" style="width:auto">
-                        <option value="">All statuses</option>
-                        <option value="trial">Trial</option><option value="active">Active</option>
-                        <option value="expired">Expired</option><option value="cancelled">Cancelled</option>
-                    </select>
-                </div>
-                <div id="subTable" class="table-responsive">${ui().loadingMarkup()}</div>
-            </section>
-            ${modalBackdrop("subModal", "Subscription Assignment", `
-                <form id="subForm" class="row g-3">
-                    <div class="col-md-6"><label class="dos-label">Restaurant *</label><select class="dos-select" name="restaurantId" id="subRestSelect" required></select></div>
-                    <div class="col-md-6"><label class="dos-label">Plan *</label><select class="dos-select" name="planId" id="subPlanSelect" required></select></div>
-                    <div class="col-md-6"><label class="dos-label">Status</label>
-                        <select class="dos-select" name="status">
-                            <option value="trial">trial</option><option value="active">active</option>
-                            <option value="past_due">past_due</option>
-                            <option value="expired">expired</option><option value="cancelled">cancelled</option>
-                        </select>
-                    </div>
-                    <div class="col-md-3"><label class="dos-label">Amount (INR)</label><input class="dos-field" name="amount" type="number" step="0.01" min="0" placeholder="Auto"></div>
-                    <div class="col-md-3"><label class="dos-label">Auto-renew</label><select class="dos-select" name="autoRenew"><option value="true">Enabled</option><option value="false">Disabled</option></select></div>
-                    <div class="col-md-6"><label class="dos-label">Renews At</label><input class="dos-field" name="renewsAt" type="date"></div>
-                    <div class="col-md-6"><label class="dos-label">Ends At</label><input class="dos-field" name="endsAt" type="date"></div>
-                    <div class="col-12 d-flex justify-content-end gap-2"><button type="button" class="dos-btn" data-close-modal>Cancel</button><button type="submit" class="dos-btn dos-btn-primary">Save Subscription</button></div>
-                </form>`, "")}`;
-        bindCloseModals(content);
-        let editingId = null;
-        let allSubs = [];
-
-        async function load() {
-            const [subRes, restRes, planRes] = await Promise.all([
-                repos().superAdmin.subscriptions({ status: document.getElementById("subStatusFilter").value }),
-                repos().restaurants.list(),
-                repos().superAdmin.plans()
-            ]);
-            allSubs = subRes.subscriptions || [];
-            document.getElementById("subRestSelect").innerHTML = (restRes.restaurants || []).map(r => `<option value="${r.id}">${esc(r.name)}</option>`).join("");
-            document.getElementById("subPlanSelect").innerHTML = (planRes.plans || []).map(p => `<option value="${p.id}">${esc(p.name)} (${money(p.price)})</option>`).join("");
-
-            const target = document.getElementById("subTable");
-            if (!allSubs.length) { target.innerHTML = ui().emptyMarkup("No subscriptions match this filter."); return; }
-            target.innerHTML = `<table class="dos-table">
-                <thead><tr><th>Restaurant</th><th>Plan</th><th>Amount</th><th>Status</th><th>Renews / Ends</th><th class="text-end">Action</th></tr></thead>
-                <tbody>${allSubs.map(s => `<tr>
-                    <td><strong>${esc(s.restaurant)}</strong></td>
-                    <td>${esc(s.plan)}</td>
-                    <td>${money(s.amount || 0)}</td>
-                    <td>${badge(s.status)}</td>
-                    <td class="small">${esc(s.renewsAt || s.endsAt || "—")}</td>
-                    <td class="text-end"><button type="button" class="dos-btn btn-sm" data-edit-sub="${s.id}">Manage</button></td>
-                </tr>`).join("")}</tbody></table>`;
-
-            target.querySelectorAll("[data-edit-sub]").forEach(btn => btn.addEventListener("click", () => {
-                const s = allSubs.find(x => String(x.id) === btn.dataset.editSub);
-                if (!s) return;
-                editingId = s.id;
-                const f = document.getElementById("subForm");
-                f.restaurantId.value = s.restaurantId;
-                f.planId.value = s.planId;
-                f.status.value = s.status || "active";
-                f.amount.value = s.amount ?? "";
-                f.autoRenew.value = String(s.autoRenew !== false);
-                f.renewsAt.value = s.renewsAt ? String(s.renewsAt).slice(0, 10) : "";
-                f.endsAt.value = s.endsAt ? String(s.endsAt).slice(0, 10) : "";
-                document.getElementById("subModalTitle").textContent = `Manage ${s.restaurant}`;
-                document.getElementById("subModal").classList.add("is-open");
-            }));
-        }
-
-        document.getElementById("subAddBtn").addEventListener("click", () => {
-            editingId = null;
-            document.getElementById("subForm").reset();
-            document.getElementById("subModalTitle").textContent = "Assign Subscription";
-            document.getElementById("subModal").classList.add("is-open");
-        });
-        document.getElementById("subStatusFilter").addEventListener("change", load);
-        document.getElementById("subForm").addEventListener("submit", async e => {
-            e.preventDefault();
-            const f = e.currentTarget;
-            const rawAmt = String(f.amount.value || "").trim();
-            await repos().superAdmin.saveSubscription(editingId, {
-                restaurantId: Number(f.restaurantId.value),
-                planId: Number(f.planId.value),
-                status: f.status.value,
-                amount: rawAmt === "" ? null : Number(rawAmt),
-                autoRenew: f.autoRenew.value === "true",
-                renewsAt: f.renewsAt.value || null,
-                endsAt: f.endsAt.value || null
-            });
-            document.getElementById("subModal").classList.remove("is-open");
-            ui().toast("Subscription updated.", "success");
-            load();
-        });
-        load();
-    }
-
-    async function billingPage(mode = "invoices") {
-        const isPayments = mode === "payments";
-        const content = document.getElementById("superContent");
-        content.innerHTML = header(isPayments ? "Payments & Transactions" : "Platform Invoices", "Subscriptions & Billing",
-            `<button type="button" class="dos-btn dos-btn-primary" id="payRecordBtn"><i class="bi bi-credit-card"></i>Record Payment</button>`) + `
-            <section class="dos-panel"><div id="billTable" class="table-responsive">${ui().loadingMarkup()}</div></section>
-            ${modalBackdrop("payModal", "Record Platform Payment", `
-                <form id="payForm" class="row g-3">
-                    <div class="col-12"><label class="dos-label">Platform Invoice *</label><select class="dos-select" name="platformInvoiceId" id="payInvoiceSelect" required></select></div>
-                    <div class="col-md-6"><label class="dos-label">Amount (INR) *</label><input class="dos-field" name="amount" type="number" step="0.01" min="0.01" required></div>
-                    <div class="col-md-6"><label class="dos-label">Method</label>
-                        <select class="dos-select" name="paymentMethod"><option value="bank_transfer">Bank Transfer</option><option value="upi">UPI</option><option value="card">Card</option><option value="cash">Cash</option></select>
-                    </div>
-                    <div class="col-12"><label class="dos-label">Reference Number</label><input class="dos-field" name="referenceNumber" placeholder="UTR / Receipt / Txn Ref"></div>
-                    <div class="col-12 d-flex justify-content-end gap-2"><button type="button" class="dos-btn" data-close-modal>Cancel</button><button type="submit" class="dos-btn dos-btn-primary">Record Payment</button></div>
-                </form>`, "")}`;
-        bindCloseModals(content);
-        let invoices = [];
-        let payments = [];
-
-        async function load() {
-            const res = await repos().superAdmin.billing();
-            invoices = res.invoices || [];
-            payments = res.payments || [];
-            const unpaid = invoices.filter(i => i.status !== "paid" && i.status !== "cancelled");
-            document.getElementById("payInvoiceSelect").innerHTML = unpaid.length
-                ? unpaid.map(i => `<option value="${i.id}" data-amt="${i.amount}">${esc(i.invoiceNumber)} · ${esc(i.restaurant)} (${money(i.amount)})</option>`).join("")
-                : `<option value="">No unpaid invoices</option>`;
-
-            const target = document.getElementById("billTable");
-            if (isPayments) {
-                if (!payments.length) { target.innerHTML = ui().emptyMarkup("No platform payment transactions recorded."); return; }
-                target.innerHTML = `<table class="dos-table">
-                    <thead><tr><th>Invoice</th><th>Restaurant</th><th>Method</th><th>Reference</th><th>Amount</th><th>Status</th><th>Date</th></tr></thead>
-                    <tbody>${payments.map(p => `<tr>
-                        <td><strong>${esc(p.invoiceNumber)}</strong></td>
-                        <td>${esc(p.restaurant)}</td>
-                        <td>${esc(p.paymentMethod)}</td>
-                        <td class="small">${esc(p.reference || "—")}</td>
-                        <td>${money(p.amount)}</td>
-                        <td>${badge(p.status)}</td>
-                        <td class="small">${esc(p.date)}</td>
-                    </tr>`).join("")}</tbody></table>`;
-            } else {
-                if (!invoices.length) { target.innerHTML = ui().emptyMarkup("No platform invoices issued yet."); return; }
-                target.innerHTML = `<table class="dos-table">
-                    <thead><tr><th>Invoice #</th><th>Restaurant</th><th>Amount</th><th>Due Date</th><th>Status</th><th class="text-end">Action</th></tr></thead>
-                    <tbody>${invoices.map(i => `<tr>
-                        <td><strong>${esc(i.invoiceNumber)}</strong></td>
-                        <td>${esc(i.restaurant)}</td>
-                        <td>${money(i.amount)}</td>
-                        <td class="small">${esc(i.dueDate || i.date || "—")}</td>
-                        <td>${badge(i.status)}</td>
-                        <td class="text-end">${i.status !== "paid" ? `<button type="button" class="dos-btn btn-sm" data-pay-inv="${i.id}" data-amt="${i.amount}">Record Payment</button>` : "Paid"}</td>
-                    </tr>`).join("")}</tbody></table>`;
-                target.querySelectorAll("[data-pay-inv]").forEach(btn => btn.addEventListener("click", () => {
-                    const f = document.getElementById("payForm");
-                    f.platformInvoiceId.value = btn.dataset.payInv;
-                    f.amount.value = btn.dataset.amt;
-                    document.getElementById("payModal").classList.add("is-open");
-                }));
-            }
-        }
-
-        document.getElementById("payRecordBtn").addEventListener("click", () => {
-            const sel = document.getElementById("payInvoiceSelect");
-            const opt = sel.options[sel.selectedIndex];
-            if (!sel.value) { ui().toast("There are no unpaid invoices to pay.", "neutral"); return; }
-            document.getElementById("payForm").amount.value = opt?.dataset?.amt || "";
-            document.getElementById("payModal").classList.add("is-open");
-        });
-        document.getElementById("payForm").addEventListener("submit", async e => {
-            e.preventDefault();
-            const f = e.currentTarget;
-            if (!f.platformInvoiceId.value) return;
-            await repos().superAdmin.recordPayment({
-                platformInvoiceId: Number(f.platformInvoiceId.value),
-                amount: Number(f.amount.value),
-                paymentMethod: f.paymentMethod.value,
-                referenceNumber: f.referenceNumber.value.trim()
-            });
-            document.getElementById("payModal").classList.remove("is-open");
-            ui().toast("Platform payment recorded.", "success");
-            load();
-        });
-        load();
-    }
-
-    async function usersPage(adminsOnly = false) {
-        const content = document.getElementById("superContent");
-        content.innerHTML = header(adminsOnly ? "Super Admin Accounts" : "Platform Users", "Platform Management",
-            adminsOnly ? `<button type="button" class="dos-btn dos-btn-primary" id="saCreateBtn"><i class="bi bi-plus-lg"></i>New Super Admin</button>` : "") + `
-            <section class="dos-panel">
-                <div class="dos-toolbar">
-                    <div class="dos-search-wrap"><input type="search" id="usrSearch" class="dos-search" placeholder="Search users by name or email"></div>
-                    ${adminsOnly ? "" : `<select id="usrRole" class="dos-select" style="width:auto">
-                        <option value="">All roles</option><option value="super_admin">super_admin</option>
-                        <option value="restaurant_admin">restaurant_admin</option><option value="cashier">cashier</option><option value="kitchen_staff">kitchen_staff</option>
-                    </select>`}
-                </div>
-                <div id="usrTable" class="table-responsive">${ui().loadingMarkup()}</div>
-            </section>
-            ${modalBackdrop("saModal", "Create Super Admin", `
-                <form id="saUserForm" class="row g-3">
-                    <div class="col-12"><label class="dos-label">Full Name *</label><input class="dos-field" name="fullName" required></div>
-                    <div class="col-12"><label class="dos-label">Email *</label><input class="dos-field" name="email" type="email" required></div>
-                    <div class="col-12"><label class="dos-label">Phone</label><input class="dos-field" name="phone"></div>
-                    <div class="col-12 d-flex justify-content-end gap-2"><button type="button" class="dos-btn" data-close-modal>Cancel</button><button type="submit" class="dos-btn dos-btn-primary">Create Account</button></div>
-                </form>`, "")}`;
-        bindCloseModals(content);
-        let allUsers = [];
-
-        async function load() {
-            const res = await repos().superAdmin.users(adminsOnly ? { role: "super_admin" } : {});
-            allUsers = res.users || [];
-            render();
-        }
-        function render() {
-            const q = document.getElementById("usrSearch").value.trim().toLowerCase();
-            const role = adminsOnly ? "super_admin" : (document.getElementById("usrRole")?.value || "");
-            const rows = allUsers.filter(u => (!role || u.role === role) && `${u.name} ${u.email} ${u.restaurantName || ""}`.toLowerCase().includes(q));
-            const target = document.getElementById("usrTable");
-            if (!rows.length) { target.innerHTML = ui().emptyMarkup("No users match this view."); return; }
-            target.innerHTML = `<table class="dos-table">
-                <thead><tr><th>User</th><th>Role</th><th>Restaurant</th><th>Last Login</th><th>Status</th><th class="text-end">Action</th></tr></thead>
-                <tbody>${rows.map(u => `<tr>
-                    <td><strong>${esc(u.name)}</strong><div class="small text-secondary">${esc(u.email)}</div></td>
-                    <td><code>${esc(u.role)}</code></td>
-                    <td class="small">${esc(u.restaurantName || "Platform")}</td>
-                    <td class="small">${esc(u.lastLoginAt || "Never")}</td>
-                    <td>${badge(u.status)}</td>
-                    <td class="text-end"><button type="button" class="dos-btn btn-sm" data-toggle-usr="${u.id}" data-cur="${u.status}">${u.status === "active" ? "Deactivate" : "Activate"}</button></td>
-                </tr>`).join("")}</tbody></table>`;
-            target.querySelectorAll("[data-toggle-usr]").forEach(btn => btn.addEventListener("click", async () => {
-                const next = btn.dataset.cur === "active" ? "inactive" : "active";
-                await repos().superAdmin.updateUserStatus(btn.dataset.toggleUsr, { status: next });
-                ui().toast(`User ${next}.`, "success");
-                load();
-            }));
-        }
-        document.getElementById("usrSearch").addEventListener("input", render);
-        document.getElementById("usrRole")?.addEventListener("change", render);
-        document.getElementById("saCreateBtn")?.addEventListener("click", () => document.getElementById("saModal").classList.add("is-open"));
-        document.getElementById("saUserForm").addEventListener("submit", async e => {
-            e.preventDefault();
-            const f = e.currentTarget;
-            const out = await repos().superAdmin.createUser({
-                fullName: f.fullName.value.trim(),
-                email: f.email.value.trim(),
-                phone: f.phone.value.trim()
-            });
-            document.getElementById("saModal").classList.remove("is-open");
-            f.reset();
-            const d = out.data || out;
-            if (d.temporaryPassword) {
-                await showTemporaryPasswordModal(
-                    "Super Admin Created",
-                    "Super Admin account created successfully.",
-                    d.email,
-                    d.temporaryPassword
-                );
-            } else {
-                ui().toast("Super Admin account created.", "success");
-            }
-            load();
-        });
-        load();
-    }
-
-    async function notificationsPage() {
-        const content = document.getElementById("superContent");
-        const restRes = await repos().restaurants.list().catch(() => ({ restaurants: [] }));
-        const restaurants = restRes.restaurants || [];
-        content.innerHTML = header("Notifications", "Platform Management") + `
-            <section class="dos-panel mb-4" style="max-width:720px">
-                <h2 class="h6 fw-bold mb-3">Broadcast Platform Announcement</h2>
-                <form id="notifForm" class="row g-3">
-                    <div class="col-md-6"><label class="dos-label">Target Restaurant</label>
-                        <select class="dos-select" name="restaurantId"><option value="">All Restaurants</option>
-                            ${restaurants.map(r => `<option value="${r.id}">${esc(r.name)}</option>`).join("")}
-                        </select>
-                    </div>
-                    <div class="col-md-6"><label class="dos-label">Target Role</label>
-                        <select class="dos-select" name="targetRole">
-                            <option value="">All Roles</option><option value="restaurant_admin">Restaurant Admin</option>
-                            <option value="cashier">Cashier</option><option value="kitchen_staff">Kitchen Staff</option>
-                        </select>
-                    </div>
-                    <div class="col-12"><label class="dos-label">Title *</label><input class="dos-field" name="title" required maxlength="150"></div>
-                    <div class="col-12"><label class="dos-label">Message *</label><textarea class="dos-field" name="message" rows="3" required></textarea></div>
-                    <div class="col-12 d-flex justify-content-end"><button type="submit" class="dos-btn dos-btn-primary">Send Announcement</button></div>
-                </form>
-            </section>`;
-        document.getElementById("notifForm").addEventListener("submit", async e => {
-            e.preventDefault();
-            const f = e.currentTarget;
-            await repos().superAdmin.broadcastNotification({
-                restaurantId: f.restaurantId.value ? Number(f.restaurantId.value) : null,
-                targetRole: f.targetRole.value || null,
-                title: f.title.value.trim(),
-                message: f.message.value.trim()
-            });
-            f.reset();
-            ui().toast("Notification sent.", "success");
-        });
-    }
-
-    async function supportPage() {
-        const content = document.getElementById("superContent");
-        content.innerHTML = header("Support & Issues", "Platform Management",
-            `<button type="button" class="dos-btn dos-btn-primary" id="tktCreateBtn"><i class="bi bi-plus-lg"></i>New Ticket</button>`) + `
-            <section class="dos-panel"><div id="tktTable" class="table-responsive">${ui().loadingMarkup()}</div></section>
-            ${modalBackdrop("tktCreateModal", "Create Support Ticket", `
-                <form id="tktCreateForm" class="row g-3">
-                    <div class="col-md-6"><label class="dos-label">Restaurant *</label><select class="dos-select" name="restaurantId" id="tktRestSelect" required></select></div>
-                    <div class="col-md-6"><label class="dos-label">Priority</label><select class="dos-select" name="priority"><option value="normal">normal</option><option value="high">high</option><option value="urgent">urgent</option><option value="low">low</option></select></div>
-                    <div class="col-12"><label class="dos-label">Subject *</label><input class="dos-field" name="subject" required></div>
-                    <div class="col-12"><label class="dos-label">Description *</label><textarea class="dos-field" name="description" rows="3" required></textarea></div>
-                    <div class="col-12 d-flex justify-content-end gap-2"><button type="button" class="dos-btn" data-close-modal>Cancel</button><button type="submit" class="dos-btn dos-btn-primary">Create Ticket</button></div>
-                </form>`, "")}
-            ${modalBackdrop("tktManageModal", "Manage Ticket", `
-                <div class="mb-3">
-                    <div class="dos-label mb-1">Conversation History</div>
-                    <div id="tktThread" class="border rounded p-2 bg-light" style="max-height:220px;overflow-y:auto"></div>
-                </div>
-                <form id="tktManageForm" class="row g-3">
-                    <div class="col-md-6"><label class="dos-label">Status</label><select class="dos-select" name="status"><option value="open">open</option><option value="in_progress">in_progress</option><option value="resolved">resolved</option><option value="closed">closed</option></select></div>
-                    <div class="col-md-6"><label class="dos-label">Priority</label><select class="dos-select" name="priority"><option value="low">low</option><option value="normal">normal</option><option value="high">high</option><option value="urgent">urgent</option></select></div>
-                    <div class="col-12"><label class="dos-label">Response / Internal Note</label><textarea class="dos-field" name="message" rows="3"></textarea></div>
-                    <div class="col-12 d-flex justify-content-end gap-2"><button type="button" class="dos-btn" data-close-modal>Cancel</button><button type="submit" class="dos-btn dos-btn-primary">Update Ticket</button></div>
-                </form>`, "")}`;
-        bindCloseModals(content);
-        let tickets = [];
-        let activeTicketId = null;
-
-        async function load() {
-            const [tRes, rRes] = await Promise.all([repos().superAdmin.tickets(), repos().restaurants.list()]);
-            tickets = tRes.tickets || [];
-            document.getElementById("tktRestSelect").innerHTML = (rRes.restaurants || []).map(r => `<option value="${r.id}">${esc(r.name)}</option>`).join("");
-            const target = document.getElementById("tktTable");
-            if (!tickets.length) { target.innerHTML = ui().emptyMarkup("No support tickets recorded."); return; }
-            target.innerHTML = `<table class="dos-table">
-                <thead><tr><th>Ticket #</th><th>Restaurant</th><th>Subject</th><th>Priority</th><th>Status</th><th>Updated</th><th class="text-end">Action</th></tr></thead>
-                <tbody>${tickets.map(t => `<tr>
-                    <td><strong>${esc(t.ticketNumber)}</strong></td>
-                    <td>${esc(t.restaurant)}</td>
-                    <td>${esc(t.subject)}<div class="small text-secondary">${esc(t.description || "")}</div></td>
-                    <td>${badge(t.priority)}</td>
-                    <td>${badge(t.status)}</td>
-                    <td class="small">${esc(t.updatedAt)}</td>
-                    <td class="text-end"><button type="button" class="dos-btn btn-sm" data-tkt="${t.id}">Manage</button></td>
-                </tr>`).join("")}</tbody></table>`;
-            target.querySelectorAll("[data-tkt]").forEach(btn => btn.addEventListener("click", () => {
-                const t = tickets.find(x => String(x.id) === btn.dataset.tkt);
-                if (!t) return;
-                activeTicketId = t.id;
-                const f = document.getElementById("tktManageForm");
-                f.status.value = t.status;
-                f.priority.value = t.priority;
-                f.message.value = "";
-                const msgs = t.messages || [];
-                const thread = document.getElementById("tktThread");
-                if (thread) {
-                    thread.innerHTML = msgs.length
-                        ? msgs.map(m => `<div class="py-2 border-bottom small">
-                            <div class="d-flex justify-content-between"><strong>${esc(m.authorName || "Staff")}</strong><span class="text-secondary">${esc(m.createdAt)}</span></div>
-                            <div class="mt-1">${esc(m.message)}</div>
-                        </div>`).join("")
-                        : '<div class="small text-secondary py-2">No previous replies recorded yet.</div>';
-                }
-                document.getElementById("tktManageModalTitle").textContent = `${t.ticketNumber} · ${t.subject}`;
-                document.getElementById("tktManageModal").classList.add("is-open");
-            }));
-        }
-        document.getElementById("tktCreateBtn").addEventListener("click", () => document.getElementById("tktCreateModal").classList.add("is-open"));
-        document.getElementById("tktCreateForm").addEventListener("submit", async e => {
-            e.preventDefault();
-            const f = e.currentTarget;
-            await repos().superAdmin.createTicket({
-                restaurantId: Number(f.restaurantId.value),
-                priority: f.priority.value,
-                subject: f.subject.value.trim(),
-                description: f.description.value.trim()
-            });
-            document.getElementById("tktCreateModal").classList.remove("is-open");
-            f.reset();
-            ui().toast("Ticket created.", "success");
-            load();
-        });
-        document.getElementById("tktManageForm").addEventListener("submit", async e => {
-            e.preventDefault();
-            const f = e.currentTarget;
-            await repos().superAdmin.updateTicket(activeTicketId, {
-                status: f.status.value,
-                priority: f.priority.value,
-                message: f.message.value.trim()
-            });
-            document.getElementById("tktManageModal").classList.remove("is-open");
-            ui().toast("Ticket updated.", "success");
-            load();
-        });
-        load();
-    }
-
-    async function auditPage(title, kicker) {
+    function tablePage(title, kicker, repositoryName, columns) {
         const content = document.getElementById("superContent");
         content.innerHTML = header(title, kicker,
-            `<button type="button" class="dos-btn" id="auditExport"><i class="bi bi-download"></i>Export CSV</button>`) + `
+            `<button type="button" class="dos-btn" id="superSearchReset"><i class="bi bi-arrow-counterclockwise"></i>Reset demo</button>`) + `
             <section class="dos-panel">
                 <div class="dos-toolbar">
-                    <div class="dos-search-wrap"><input type="search" id="auditSearch" class="dos-search" placeholder="Search actor, action, restaurant, or entity"></div>
+                    <div class="dos-search-wrap">
+                        <input type="search" id="superSearch" class="dos-search" placeholder="Search records">
+                    </div>
+                    <div class="dos-toolbar-actions">
+                        <select class="dos-select" id="superFilter" style="width:auto">
+                            <option value="">All statuses</option>
+                            <option value="active">Active</option>
+                            <option value="trial">Trial</option>
+                            <option value="suspended">Suspended</option>
+                            <option value="expired">Expired</option>
+                            <option value="paid">Paid</option>
+                            <option value="failed">Failed</option>
+                            <option value="open">Open</option>
+                            <option value="resolved">Resolved</option>
+                        </select>
+                    </div>
                 </div>
-                <div id="auditTable" class="table-responsive">${ui().loadingMarkup()}</div>
+                <div class="table-responsive" id="superTable"></div>
             </section>`;
-        let currentLogs = [];
+
+        let page = 1;
+        const limit = 10;
         async function load() {
-            const q = document.getElementById("auditSearch").value.trim();
-            const target = document.getElementById("auditTable");
-            const res = await repos().superAdmin.audit({ search: q, limit: 100 });
-            currentLogs = res.logs || [];
-            if (!currentLogs.length) { target.innerHTML = ui().emptyMarkup("No audit records found."); return; }
-            target.innerHTML = `<table class="dos-table">
-                <thead><tr><th>Timestamp</th><th>Actor</th><th>Restaurant</th><th>Action</th><th>Entity</th><th>Details</th></tr></thead>
-                <tbody>${currentLogs.map(l => `<tr>
-                    <td class="small text-secondary">${esc(l.timestamp)}</td>
-                    <td><strong>${esc(l.actor)}</strong><div class="small text-secondary">${esc(l.actorEmail || "")}</div></td>
-                    <td class="small">${esc(l.restaurantName || "Platform")}</td>
-                    <td><code>${esc(l.action)}</code></td>
-                    <td class="small">${esc(l.target)}</td>
-                    <td class="small">${esc(l.details || "")}</td>
-                </tr>`).join("")}</tbody></table>`;
+            const repo = window.SuperAdminRepositories[repositoryName];
+            let result = await repo.list({ search: document.getElementById("superSearch").value });
+            let rows = result.data;
+            const filter = document.getElementById("superFilter").value;
+            if (filter) rows = rows.filter(row =>
+                Object.values(row).some(value => String(value).toLowerCase() === filter));
+            const totalPages = Math.max(1, Math.ceil(rows.length / limit));
+            page = Math.min(page, totalPages);
+            const visible = rows.slice((page - 1) * limit, page * limit);
+            document.getElementById("superTable").innerHTML = `
+                <table class="dos-table">
+                    <thead><tr>${columns.map(column =>
+                        `<th>${escapeHTML(column.label)}</th>`).join("")}<th></th></tr></thead>
+                    <tbody>${visible.map(row =>
+                        `<tr>${columns.map(column => {
+                            const value = row[column.field];
+                            if (column.money) return `<td>${money(value)}</td>`;
+                            if (column.status) return `<td>${badge(value)}</td>`;
+                            return `<td>${escapeHTML(value ?? "—")}</td>`;
+                        }).join("")}<td class="text-end">
+                            <button type="button" class="dos-btn" data-view="${row.id || row.slug || row.restaurant}">
+                                <i class="bi bi-eye"></i>
+                            </button>
+                        </td></tr>`).join("")}</tbody>
+                </table>
+                <div class="d-flex justify-content-between align-items-center mt-3">
+                    <span class="text-secondary small">${rows.length} records · Demo</span>
+                    <div class="dos-toolbar-actions">
+                        <button type="button" class="dos-btn" id="superPrev" ${page <= 1 ? "disabled" : ""}>Previous</button>
+                        <span class="small text-secondary">Page ${page} of ${totalPages}</span>
+                        <button type="button" class="dos-btn" id="superNext" ${page >= totalPages ? "disabled" : ""}>Next</button>
+                    </div>
+                </div>`;
+            document.getElementById("superPrev")?.addEventListener("click", () => { page--; load(); });
+            document.getElementById("superNext")?.addEventListener("click", () => { page++; load(); });
+            document.querySelectorAll("[data-view]").forEach(button =>
+                button.addEventListener("click", () => {
+                    window.DiningOSUI.toast("Demo profile preview for " + button.dataset.view + ".", "neutral");
+                }));
         }
-        document.getElementById("auditSearch").addEventListener("input", load);
-        document.getElementById("auditExport").addEventListener("click", () => {
-            downloadCsv("diningos-audit-logs.csv", ["Timestamp", "Actor", "Restaurant", "Action", "Target", "Details"],
-                currentLogs.map(l => [l.timestamp, l.actor, l.restaurantName || "Platform", l.action, l.target, l.details || ""]));
-        });
+        document.getElementById("superSearch").addEventListener("input", () => { page = 1; load(); });
+        document.getElementById("superFilter").addEventListener("change", () => { page = 1; load(); });
+        document.getElementById("superSearchReset").addEventListener("click", load);
         load();
     }
 
-    async function settingsPage(group, title, fields) {
+    async function onboarding() {
         const content = document.getElementById("superContent");
-        content.innerHTML = header(title, "Configuration") + `
-            <section class="dos-panel" style="max-width:720px" id="setWrap">${ui().loadingMarkup()}</section>
-            <div id="sysExtra"></div>`;
-        const res = await repos().superAdmin.getSettings(group);
-        const data = res.data || {};
-        document.getElementById("setWrap").innerHTML = `
-            <form id="superSetForm" class="row g-3">
-                ${fields.map(([key, label, def, type]) => {
-                    const val = data[key] ?? def;
-                    if (type === "bool") {
-                        return `<div class="col-md-6 d-flex align-items-center pt-3">
-                            <div class="form-check">
-                                <input class="form-check-input" type="checkbox" id="set_${esc(key)}" name="${esc(key)}" ${val ? "checked" : ""}>
-                                <label class="form-check-label fw-semibold small" for="set_${esc(key)}">${esc(label)}</label>
-                            </div>
-                        </div>`;
-                    }
-                    return `<div class="col-md-6">
-                        <label class="dos-label">${esc(label)}</label>
-                        <input class="dos-field" type="${type === "number" ? "number" : "text"}" name="${esc(key)}" value="${esc(val)}">
-                    </div>`;
-                }).join("")}
-                <div class="col-12 d-flex justify-content-end"><button type="submit" class="dos-btn dos-btn-primary">Save Settings</button></div>
-            </form>`;
-        document.getElementById("superSetForm").addEventListener("submit", async e => {
-            e.preventDefault();
-            const f = e.currentTarget;
-            const payload = {};
-            fields.forEach(([key, , , type]) => {
-                const el = f.elements.namedItem(key);
-                if (!el) return;
-                if (type === "bool") payload[key] = Boolean(el.checked);
-                else if (type === "number") payload[key] = Number(el.value || 0);
-                else payload[key] = String(el.value || "").trim();
-            });
+        content.innerHTML = header("Add Restaurant", "Restaurant onboarding",
+            `<span class="dos-badge dos-badge-warning">Real restaurant API</span>`) + `
+            <div class="super-table-grid">
+                <section class="dos-panel super-span-8">
+                    <form id="superOnboardingForm">
+                        <h2 class="h6 fw-bold mb-4">Restaurant details</h2>
+                        <div class="row g-3">
+                            <div class="col-md-6"><label class="dos-label">Restaurant name *</label>
+                                <input class="dos-field" name="restaurantName" maxlength="150" required></div>
+                            <div class="col-md-6"><label class="dos-label">Business email</label>
+                                <input class="dos-field" name="restaurantEmail" type="email" maxlength="190"></div>
+                            <div class="col-md-6"><label class="dos-label">Phone</label>
+                                <input class="dos-field" name="restaurantPhone" maxlength="30"></div>
+                            <div class="col-md-6"><label class="dos-label">Currency</label>
+                                <select class="dos-select" name="currencyCode"><option>INR</option><option>USD</option><option>AED</option></select></div>
+                            <div class="col-12"><label class="dos-label">Address</label>
+                                <textarea class="dos-field" name="address" rows="3" maxlength="6000"></textarea></div>
+                            <div class="col-md-6"><label class="dos-label">Tax number</label>
+                                <input class="dos-field" name="taxNumber" maxlength="60"></div>
+                            <div class="col-md-6"><label class="dos-label">Subscription plan</label>
+                                <select class="dos-select" name="plan"><option>Trial</option><option>Monthly</option><option>Annual</option></select></div>
+                        </div>
+                        <hr class="my-4">
+                        <h2 class="h6 fw-bold mb-4">Restaurant administrator</h2>
+                        <div class="row g-3">
+                            <div class="col-md-6"><label class="dos-label">Full name *</label>
+                                <input class="dos-field" name="adminName" maxlength="120" required></div>
+                            <div class="col-md-6"><label class="dos-label">Login email *</label>
+                                <input class="dos-field" name="adminEmail" type="email" maxlength="190" required></div>
+                            <div class="col-md-6"><label class="dos-label">Administrator phone</label>
+                                <input class="dos-field" name="adminPhone" maxlength="30"></div>
+                        </div>
+                        <button type="submit" id="superCreateButton" class="dos-btn dos-btn-primary mt-4">Create restaurant</button>
+                    </form>
+                </section>
+                <aside class="dos-panel super-span-4">
+                    <h2 class="h6 fw-bold">Account confirmation</h2>
+                    <div id="superCreateResult" class="text-secondary small mt-3">
+                        Temporary credentials will appear here only when generated and returned by the real API.
+                    </div>
+                </aside>
+            </div>`;
+        document.getElementById("superOnboardingForm").addEventListener("submit", async event => {
+            event.preventDefault();
+            const button = document.getElementById("superCreateButton");
+            button.disabled = true;
+            button.textContent = "Creating...";
             try {
-                await repos().superAdmin.saveSettings(group, payload);
-                ui().toast("Platform settings saved.", "success");
-            } catch (err) {
-                ui().toast(err.message || "Unable to save settings.", "danger");
+                const payload = Object.fromEntries(new FormData(event.currentTarget).entries());
+                const response = await fetch("http://localhost:8080/api/restaurants", {
+                    method: "POST",
+                    credentials: "include",
+                    headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+                    body: new URLSearchParams(payload).toString()
+                });
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.message || "Restaurant creation failed.");
+                const password = result.temporaryPassword
+                    ? `<div class="mt-2"><strong>Temporary password:</strong> ${escapeHTML(result.temporaryPassword)}</div>`
+                    : "";
+                document.getElementById("superCreateResult").innerHTML =
+                    `<div class="dos-badge dos-badge-success mb-3">Restaurant created</div>
+                     <div><strong>${escapeHTML(result.adminEmail)}</strong></div>${password}`;
+                event.currentTarget.reset();
+            } catch (error) {
+                document.getElementById("superCreateResult").innerHTML =
+                    `<div class="dos-badge dos-badge-danger mb-3">Creation failed</div>
+                     <div>${escapeHTML(error.message)}</div>`;
+            } finally {
+                button.disabled = false;
+                button.textContent = "Create restaurant";
             }
         });
-        if (group === "system") {
-            const sys = await repos().superAdmin.systemInfo();
-            const info = sys.data || {};
-            document.getElementById("sysExtra").innerHTML = `<section class="dos-panel mt-4" style="max-width:720px">
-                <h2 class="h6 fw-bold mb-3">Runtime &amp; Database Health</h2>
-                <div class="row g-2 small">
-                    ${Object.entries(info).map(([k, v]) => `<div class="col-md-6 d-flex justify-content-between border-bottom py-2"><span class="text-secondary">${esc(k)}</span><strong>${esc(v)}</strong></div>`).join("")}
-                </div>
-            </section>`;
-        }
     }
 
-    const routes = {
-        "super-admin.html": dashboard,
-        "super-analytics.html": analytics,
-        "super-restaurants.html": restaurantsPage,
-        "super-onboarding.html": onboardingPage,
-        "super-applications.html": applicationsPage,
-        "super-restaurant-activity.html": () => auditPage("Restaurant Activity", "Restaurants"),
-        "super-plans.html": plansPage,
-        "super-subscriptions.html": () => subscriptionsPage("subscriptions"),
-        "super-renewals.html": () => subscriptionsPage("renewals"),
-        "super-payments.html": () => billingPage("payments"),
-        "super-invoices.html": () => billingPage("invoices"),
-        "super-users.html": () => usersPage(false),
-        "super-admin-accounts.html": () => usersPage(true),
-        "super-notifications.html": notificationsPage,
-        "super-support.html": supportPage,
-        "super-audit.html": () => auditPage("Platform Audit Logs", "Platform Management"),
-        "super-settings.html": () => settingsPage("general", "General Platform Settings", [
-            ["platformName", "Platform Name", "DiningOS", "text"],
-            ["supportEmail", "Support Email", "support@diningos.local", "text"],
-            ["defaultTimezone", "Default Timezone", "Asia/Kolkata", "text"],
-            ["defaultCurrency", "Default Currency", "INR", "text"],
-            ["defaultTrialDays", "Default Trial Days", 15, "number"],
-            ["gracePeriodDays", "Subscription Grace Period (days)", 7, "number"],
-            ["billingContact", "Billing Contact Email", "billing@diningos.local", "text"],
-            ["taxRegistrationName", "Tax Entity Name", "DiningOS Platform", "text"]
-        ]),
-        "super-branding.html": () => settingsPage("branding", "Platform Branding", [
-            ["platformName", "Platform Display Name", "DiningOS", "text"],
-            ["primaryColour", "Primary Colour (Hex)", "#252725", "text"],
-            ["accentColour", "Accent Colour (Hex)", "#9a7427", "text"],
-            ["logoPath", "Logo Path / URL", "", "text"],
-            ["emailFooter", "Email Footer", "DiningOS Platform", "text"],
-            ["loginHeadline", "Login Headline", "Platform operations", "text"]
-        ]),
-        "super-system.html": () => settingsPage("system", "System Settings", [
-            ["sessionDurationMinutes", "Staff Session Duration (minutes)", 1440, "number"],
-            ["superAdminSessionMinutes", "Super Admin Session (minutes)", 240, "number"],
-            ["maxUploadKb", "Max Upload Size (KB)", 200, "number"],
-            ["auditRetentionDays", "Audit Log Retention (days)", 365, "number"],
-            ["requireQrOtpDefault", "Default QR OTP Verification for new tenants", true, "bool"],
-            ["allowNewRegistrations", "Allow public restaurant applications", true, "bool"],
-            ["maintenanceMode", "Platform maintenance mode", false, "bool"]
-        ])
-    };
+    async function restaurantsDirectory() {
+        const content = document.getElementById("superContent");
+        content.innerHTML = header("All Restaurants", "Restaurant management",
+            `<a class="dos-btn dos-btn-primary" href="super-onboarding.html"><i class="bi bi-plus-lg"></i>Add restaurant</a>`) +
+            `<section class="dos-panel">
+                <div class="dos-toolbar">
+                    <div class="dos-search-wrap"><input type="search" id="restaurantDirectorySearch" class="dos-search" placeholder="Search restaurants"></div>
+                    <select class="dos-select" id="restaurantDirectoryFilter" style="width:auto">
+                        <option value="">All statuses</option><option value="active">Active</option>
+                        <option value="trial">Trial</option><option value="suspended">Suspended</option>
+                    </select>
+                </div>
+                <div class="table-responsive" id="restaurantDirectoryTable"></div>
+            </section>`;
+        async function load() {
+            const search = document.getElementById("restaurantDirectorySearch").value.toLowerCase();
+            const filter = document.getElementById("restaurantDirectoryFilter").value;
+            let rows = window.SuperAdminDemoData.restaurants.filter(row =>
+                (!search || Object.values(row).some(value => String(value).toLowerCase().includes(search))) &&
+                (!filter || row.status === filter));
+            document.getElementById("restaurantDirectoryTable").innerHTML = `
+                <table class="dos-table">
+                    <thead><tr><th>Restaurant</th><th>Plan</th><th>Users</th><th>Monthly revenue</th><th>Status</th><th></th></tr></thead>
+                    <tbody>${rows.map(row =>
+                        `<tr><td><strong>${escapeHTML(row.name)}</strong><div class="text-secondary small">${escapeHTML(row.email)}</div></td>
+                        <td>${escapeHTML(row.plan)}</td><td>${row.users}</td><td>${money(row.mrr)}</td>
+                        <td>${badge(row.status)}</td>
+                        <td class="text-end"><button type="button" class="dos-btn" data-restaurant-action="${row.id}">Manage</button></td></tr>`
+                    ).join("")}</tbody>
+                </table>
+                <div class="text-secondary small mt-3">${rows.length} restaurants · Demo status controls</div>`;
+            document.querySelectorAll("[data-restaurant-action]").forEach(button =>
+                button.addEventListener("click", () =>
+                    window.DiningOSUI.toast("Demo restaurant profile preview for ID " + button.dataset.restaurantAction + ".", "neutral")));
+        }
+        document.getElementById("restaurantDirectorySearch").addEventListener("input", load);
+        document.getElementById("restaurantDirectoryFilter").addEventListener("change", load);
+        load();
+    }
+
+    function applicationsPage() {
+        const content = document.getElementById("superContent");
+        const rows = window.SuperAdminDemoData.subscriptions;
+        content.innerHTML = header("Restaurant Applications", "Restaurant onboarding",
+            `<span class="dos-badge dos-badge-warning">Demo review queue</span>`) + `
+            <section class="dos-panel">
+                <div class="dos-toolbar">
+                    <div class="dos-search-wrap"><input type="search" id="applicationSearch" class="dos-search" placeholder="Search applications"></div>
+                    <select class="dos-select" id="applicationStatus" style="width:auto">
+                        <option value="">All applications</option>
+                        <option value="trial">Under trial</option>
+                        <option value="active">Approved</option>
+                        <option value="expired">Rejected / expired</option>
+                    </select>
+                </div>
+                <div class="table-responsive" id="applicationTable"></div>
+            </section>`;
+        function load() {
+            const search = document.getElementById("applicationSearch").value.toLowerCase();
+            const status = document.getElementById("applicationStatus").value;
+            let filtered = rows.filter(row =>
+                (!search || `${row.restaurant} ${row.plan}`.toLowerCase().includes(search)) &&
+                (!status || row.status === status));
+            document.getElementById("applicationTable").innerHTML = `
+                <table class="dos-table">
+                    <thead><tr><th>Applicant</th><th>Requested plan</th><th>Review status</th><th>Submitted</th><th></th></tr></thead>
+                    <tbody>${filtered.map(row => `
+                        <tr><td><strong>${escapeHTML(row.restaurant)}</strong></td>
+                        <td>${escapeHTML(row.plan)}</td><td>${badge(row.status === "active" ? "active" : row.status)}</td>
+                        <td>${escapeHTML(row.renewal)}</td>
+                        <td class="text-end">
+                            <button type="button" class="dos-btn" data-application="${escapeHTML(row.restaurant)}">Review</button>
+                        </td></tr>`).join("")}</tbody>
+                </table>`;
+            document.querySelectorAll("[data-application]").forEach(button =>
+                button.addEventListener("click", () =>
+                    window.DiningOSUI.toast("Demo application review opened for " + button.dataset.application + ".", "neutral")));
+        }
+        document.getElementById("applicationSearch").addEventListener("input", load);
+        document.getElementById("applicationStatus").addEventListener("change", load);
+        load();
+    }
+
+    function analyticsPage() {
+        const content = document.getElementById("superContent");
+        const restaurants = window.SuperAdminDemoData.restaurants;
+        const averageUsers = Math.round(restaurants.reduce((sum, row) => sum + row.users, 0) / restaurants.length);
+        const mrr = restaurants.reduce((sum, row) => sum + row.mrr, 0);
+        content.innerHTML = header("Platform Analytics", "Overview",
+            `<span class="dos-badge dos-badge-warning">Calculated from demo data</span>`) + `
+            <div class="super-stat-grid mb-4">
+                ${stat("Monthly recurring", money(mrr))}
+                ${stat("Average users", averageUsers)}
+                ${stat("Network restaurants", restaurants.length)}
+                ${stat("Average revenue", money(mrr / restaurants.length))}
+            </div>
+            <div class="super-table-grid">
+                <section class="dos-panel super-span-8">
+                    <h2 class="h6 fw-bold mb-3">Restaurant distribution</h2>
+                    ${restaurants.map(row =>
+                        `<div class="d-flex align-items-center gap-3 py-3 border-bottom">
+                            <div style="width:150px" class="small fw-semibold">${escapeHTML(row.name)}</div>
+                            <div class="flex-grow-1" style="height:8px;background:#edf0eb;border-radius:4px">
+                                <div style="height:8px;width:${Math.max(8,row.users * 6)}%;max-width:100%;background:#626862;border-radius:4px"></div>
+                            </div>
+                            <strong class="small">${row.users} users</strong>
+                        </div>`).join("")}
+                </section>
+                <section class="dos-panel super-span-4">
+                    <h2 class="h6 fw-bold mb-3">Status summary</h2>
+                    ${["active","trial","suspended"].map(status => {
+                        const count = restaurants.filter(row => row.status === status).length;
+                        return `<div class="d-flex justify-content-between py-3 border-bottom">
+                            <span class="text-secondary small">${escapeHTML(status)}</span>${badge(status)}<strong>${count}</strong>
+                        </div>`;
+                    }).join("")}
+                </section>
+            </div>`;
+    }
+
+    function usersPage(type) {
+        const isAdmin = type === "admin";
+        const content = document.getElementById("superContent");
+        content.innerHTML = header(isAdmin ? "Admin Accounts" : "Platform Users",
+            "Platform Management",
+            `<button type="button" class="dos-btn dos-btn-primary" id="addPlatformUser"><i class="bi bi-plus-lg"></i>${isAdmin ? "Add admin" : "Add user"}</button>`) + `
+            <section class="dos-panel">
+                <div class="dos-toolbar">
+                    <div class="dos-search-wrap"><input type="search" id="platformUserSearch" class="dos-search" placeholder="Search users"></div>
+                    <select class="dos-select" id="platformUserStatus" style="width:auto">
+                        <option value="">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option>
+                    </select>
+                </div>
+                <div class="table-responsive" id="platformUserTable"></div>
+            </section>`;
+        function load() {
+            const search = document.getElementById("platformUserSearch").value.toLowerCase();
+            const status = document.getElementById("platformUserStatus").value;
+            let rows = window.SuperAdminDemoData.users.filter(row =>
+                (!isAdmin || ["super_admin","platform_support","platform_billing"].includes(row.role)) &&
+                (!search || `${row.name} ${row.email} ${row.role}`.toLowerCase().includes(search)) &&
+                (!status || row.status === status));
+            document.getElementById("platformUserTable").innerHTML = `
+                <table class="dos-table">
+                    <thead><tr><th>Account</th><th>Role</th><th>Access</th><th>Status</th><th></th></tr></thead>
+                    <tbody>${rows.map(row =>
+                        `<tr><td><strong>${escapeHTML(row.name)}</strong><div class="text-secondary small">${escapeHTML(row.email)}</div></td>
+                        <td>${escapeHTML(row.role.replace(/_/g," "))}</td>
+                        <td><span class="dos-badge">Demo permissions</span></td>
+                        <td>${badge(row.status)}</td>
+                        <td class="text-end"><button type="button" class="dos-btn" data-user="${row.id}">Manage access</button></td></tr>`).join("")}</tbody>
+                </table>`;
+            document.querySelectorAll("[data-user]").forEach(button =>
+                button.addEventListener("click", () =>
+                    window.DiningOSUI.toast("Demo access management is not server-authorized.", "neutral")));
+        }
+        document.getElementById("platformUserSearch").addEventListener("input", load);
+        document.getElementById("platformUserStatus").addEventListener("change", load);
+        document.getElementById("addPlatformUser").addEventListener("click", () =>
+            window.DiningOSUI.toast("Demo account creation form is pending backend authorization.", "neutral"));
+        load();
+    }
+
+    async function generalSettingsPage() {
+        const content = document.getElementById("superContent");
+        const result = await window.SuperAdminRepositories.generalSettings.get();
+        const settings = result.data;
+        content.innerHTML = header("General Settings", "Platform business configuration",
+            `<span class="dos-badge dos-badge-warning">Demo configuration</span>`) + `
+            <div class="super-table-grid">
+                <form class="dos-panel super-span-8" id="generalSettingsForm">
+                    <h2 class="h6 fw-bold mb-4">Business defaults</h2>
+                    <div class="row g-3">
+                        <div class="col-md-6"><label class="dos-label">Platform name</label>
+                            <input class="dos-field" name="platformName" value="${escapeHTML(settings.platformName)}" required></div>
+                        <div class="col-md-6"><label class="dos-label">Support email</label>
+                            <input class="dos-field" name="supportEmail" type="email" value="${escapeHTML(settings.supportEmail)}" required></div>
+                        <div class="col-md-6"><label class="dos-label">Default currency</label>
+                            <select class="dos-select" name="defaultCurrency">
+                                ${["INR","USD","AED","EUR"].map(value =>
+                                    `<option ${settings.defaultCurrency === value ? "selected" : ""}>${value}</option>`).join("")}
+                            </select></div>
+                        <div class="col-md-6"><label class="dos-label">Default time zone</label>
+                            <select class="dos-select" name="defaultTimezone">
+                                ${["Asia/Kolkata","UTC","Asia/Dubai","Europe/London"].map(value =>
+                                    `<option ${settings.defaultTimezone === value ? "selected" : ""}>${value}</option>`).join("")}
+                            </select></div>
+                        <div class="col-md-6"><label class="dos-label">Billing contact</label>
+                            <input class="dos-field" name="billingContact" type="email" value="${escapeHTML(settings.billingContact)}"></div>
+                        <div class="col-md-6"><label class="dos-label">Tax registration name</label>
+                            <input class="dos-field" name="taxRegistrationName" value="${escapeHTML(settings.taxRegistrationName)}"></div>
+                        <div class="col-md-6"><label class="dos-label">Default trial days</label>
+                            <input class="dos-field" name="defaultTrialDays" type="number" min="0" max="365" value="${settings.defaultTrialDays}"></div>
+                        <div class="col-md-6"><label class="dos-label">Subscription grace period</label>
+                            <input class="dos-field" name="gracePeriodDays" type="number" min="0" max="90" value="${settings.gracePeriodDays}"></div>
+                        <div class="col-12"><label class="dos-label">Legal entity name</label>
+                            <input class="dos-field" name="legalEntityName" value="${escapeHTML(settings.legalEntityName)}"></div>
+                        <div class="col-12"><label class="dos-label">Business address</label>
+                            <textarea class="dos-field" name="businessAddress" rows="3">${escapeHTML(settings.businessAddress)}</textarea></div>
+                    </div>
+                    <div class="d-flex gap-2 mt-4">
+                        <button type="submit" class="dos-btn dos-btn-primary">Save demo configuration</button>
+                        <button type="button" class="dos-btn" id="resetGeneral">Reset</button>
+                    </div>
+                </form>
+                <aside class="dos-panel super-span-4">
+                    <h2 class="h6 fw-bold">Configuration scope</h2>
+                    <p class="text-secondary small">Controls platform-wide business defaults. This demo state is stored independently in this browser.</p>
+                    <div class="dos-badge dos-badge-warning">No server configuration is changed</div>
+                </aside>
+            </div>`;
+        document.getElementById("generalSettingsForm").addEventListener("submit", async event => {
+            event.preventDefault();
+            const payload = Object.fromEntries(new FormData(event.currentTarget).entries());
+            for (const key of ["defaultTrialDays","gracePeriodDays"]) payload[key] = Number(payload[key]);
+            await window.SuperAdminRepositories.generalSettings.save(payload);
+            window.DiningOSUI.toast("General settings saved to demo storage.", "success");
+        });
+        document.getElementById("resetGeneral").addEventListener("click", async () => {
+            await window.SuperAdminRepositories.generalSettings.reset();
+            window.DiningOSUI.toast("General settings reset.", "success");
+            generalSettingsPage();
+        });
+    }
+
+    async function brandingSettingsPage() {
+        const content = document.getElementById("superContent");
+        const settings = (await window.SuperAdminRepositories.brandingSettings.get()).data;
+        content.innerHTML = header("Platform Branding", "Visual identity",
+            `<span class="dos-badge dos-badge-warning">Demo visual configuration</span>`) + `
+            <div class="super-table-grid">
+                <form class="dos-panel super-span-8" id="brandingSettingsForm">
+                    <h2 class="h6 fw-bold mb-4">Visual identity</h2>
+                    <div class="row g-3">
+                        <div class="col-md-6"><label class="dos-label">Platform name</label>
+                            <input class="dos-field" name="platformName" value="${escapeHTML(settings.platformName)}"></div>
+                        <div class="col-md-6"><label class="dos-label">Logo image</label>
+                            <input class="dos-field" name="logoPath" type="file" accept="image/*"></div>
+                        <div class="col-md-6"><label class="dos-label">Primary colour</label>
+                            <input class="dos-field" name="primaryColour" type="color" value="${escapeHTML(settings.primaryColour)}"></div>
+                        <div class="col-md-6"><label class="dos-label">Accent colour</label>
+                            <input class="dos-field" name="accentColour" type="color" value="${escapeHTML(settings.accentColour)}"></div>
+                        <div class="col-12"><label class="dos-label">Login headline</label>
+                            <input class="dos-field" name="loginHeadline" value="${escapeHTML(settings.loginHeadline)}"></div>
+                        <div class="col-12"><label class="dos-label">Login description</label>
+                            <textarea class="dos-field" name="loginDescription" rows="2">${escapeHTML(settings.loginDescription)}</textarea></div>
+                    </div>
+                    <h2 class="h6 fw-bold mt-4 mb-4">Email branding</h2>
+                    <div class="row g-3">
+                        <div class="col-md-6"><label class="dos-label">From name</label>
+                            <input class="dos-field" name="emailFromName" value="${escapeHTML(settings.emailFromName)}"></div>
+                        <div class="col-md-6"><label class="dos-label">Reply-to address</label>
+                            <input class="dos-field" name="emailReplyTo" type="email" value="${escapeHTML(settings.emailReplyTo)}"></div>
+                        <div class="col-12"><label class="dos-label">Email footer</label>
+                            <textarea class="dos-field" name="emailFooter" rows="3">${escapeHTML(settings.emailFooter)}</textarea></div>
+                    </div>
+                    <div class="d-flex gap-2 mt-4">
+                        <button type="submit" class="dos-btn dos-btn-primary">Save branding</button>
+                        <button type="button" class="dos-btn" id="resetBranding">Reset</button>
+                    </div>
+                </form>
+                <aside class="dos-panel super-span-4">
+                    <h2 class="h6 fw-bold">Login preview</h2>
+                    <div class="mt-3 p-4" style="border-radius:10px;background:#202220;color:#fff">
+                        <div class="dos-avatar mb-3" style="background:#fff">D</div>
+                        <div class="fw-bold" id="brandingHeadlinePreview">${escapeHTML(settings.loginHeadline)}</div>
+                        <div class="text-secondary small mt-2" id="brandingDescriptionPreview">${escapeHTML(settings.loginDescription)}</div>
+                    </div>
+                </aside>
+            </div>`;
+        const form = document.getElementById("brandingSettingsForm");
+        form.addEventListener("submit", async event => {
+            event.preventDefault();
+            const payload = Object.fromEntries(new FormData(form).entries());
+            payload.logoPath = settings.logoPath;
+            await window.SuperAdminRepositories.brandingSettings.save(payload);
+            window.DiningOSUI.toast("Branding saved to demo storage.", "success");
+        });
+        form.elements.loginHeadline?.addEventListener("input", event =>
+            document.getElementById("brandingHeadlinePreview").textContent = event.target.value);
+        form.elements.loginDescription?.addEventListener("input", event =>
+            document.getElementById("brandingDescriptionPreview").textContent = event.target.value);
+        document.getElementById("resetBranding").addEventListener("click", async () => {
+            await window.SuperAdminRepositories.brandingSettings.reset();
+            window.DiningOSUI.toast("Branding reset.", "success");
+            brandingSettingsPage();
+        });
+    }
+
+    async function systemSettingsPage() {
+        const content = document.getElementById("superContent");
+        const settings = (await window.SuperAdminRepositories.systemSettings.get()).data;
+        content.innerHTML = header("System Settings", "Technical configuration",
+            `<span class="dos-badge dos-badge-danger">Server controls are demo-only</span>`) + `
+            <div class="super-table-grid">
+                <form class="dos-panel super-span-8" id="systemSettingsForm">
+                    <h2 class="h6 fw-bold mb-4">Availability and maintenance</h2>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="maintenanceMode" id="maintenanceMode" ${settings.maintenanceMode ? "checked" : ""}>
+                                <label class="form-check-label" for="maintenanceMode">Maintenance mode</label></div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="allowNewRegistrations" id="allowNewRegistrations" ${settings.allowNewRegistrations ? "checked" : ""}>
+                                <label class="form-check-label" for="allowNewRegistrations">Allow new registrations</label></div>
+                        </div>
+                        <div class="col-12"><label class="dos-label">Maintenance message</label>
+                            <textarea class="dos-field" name="maintenanceMessage" rows="3">${escapeHTML(settings.maintenanceMessage)}</textarea></div>
+                    </div>
+                    <h2 class="h6 fw-bold mt-4 mb-4">Security policies</h2>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="enforceTwoFactor" id="enforceTwoFactor" ${settings.enforceTwoFactor ? "checked" : ""}>
+                                <label class="form-check-label" for="enforceTwoFactor">Require two-factor authentication</label></div>
+                        </div>
+                        <div class="col-md-6"><label class="dos-label">Super Admin session length</label>
+                            <div class="input-group"><input class="dos-field" name="superAdminSessionMinutes" type="number" min="15" max="1440" value="${settings.superAdminSessionMinutes}"><span class="input-group-text">min</span></div></div>
+                        <div class="col-md-6"><label class="dos-label">Idle timeout</label>
+                            <div class="input-group"><input class="dos-field" name="idleTimeoutMinutes" type="number" min="5" max="240" value="${settings.idleTimeoutMinutes}"><span class="input-group-text">min</span></div></div>
+                        <div class="col-md-6"><label class="dos-label">Failed login limit</label>
+                            <input class="dos-field" name="failedLoginLimit" type="number" min="1" max="20" value="${settings.failedLoginLimit}"></div>
+                    </div>
+                    <h2 class="h6 fw-bold mt-4 mb-4">Retention and backups</h2>
+                    <div class="row g-3">
+                        <div class="col-md-6"><label class="dos-label">Audit retention</label>
+                            <div class="input-group"><input class="dos-field" name="auditRetentionDays" type="number" min="30" max="3650" value="${settings.auditRetentionDays}"><span class="input-group-text">days</span></div></div>
+                        <div class="col-md-6"><label class="dos-label">Backup frequency</label>
+                            <select class="dos-select" name="backupFrequency">
+                                ${["hourly","daily","weekly","disabled"].map(value =>
+                                    `<option ${settings.backupFrequency === value ? "selected" : ""}>${value}</option>`).join("")}
+                            </select></div>
+                    </div>
+                    <div class="d-flex gap-2 mt-4">
+                        <button type="submit" class="dos-btn dos-btn-primary">Save system controls</button>
+                        <button type="button" class="dos-btn" id="resetSystem">Reset</button>
+                    </div>
+                </form>
+                <aside class="dos-panel super-span-4">
+                    <h2 class="h6 fw-bold">Technical controls</h2>
+                    <p class="text-secondary small">These switches are demonstration controls only. They do not enable maintenance mode, change session expiry or modify server security.</p>
+                    <div class="dos-badge dos-badge-danger mb-3">Backend not connected</div>
+                    <div class="small text-secondary">Use this screen to define future system-control requirements.</div>
+                </aside>
+            </div>`;
+        document.getElementById("systemSettingsForm").addEventListener("submit", async event => {
+            event.preventDefault();
+            const form = new FormData(event.currentTarget);
+            const payload = {
+                maintenanceMode: form.get("maintenanceMode") === "on",
+                allowNewRegistrations: form.get("allowNewRegistrations") === "on",
+                enforceTwoFactor: form.get("enforceTwoFactor") === "on",
+                superAdminSessionMinutes: Number(form.get("superAdminSessionMinutes")),
+                idleTimeoutMinutes: Number(form.get("idleTimeoutMinutes")),
+                failedLoginLimit: Number(form.get("failedLoginLimit")),
+                auditRetentionDays: Number(form.get("auditRetentionDays")),
+                backupFrequency: form.get("backupFrequency"),
+                maintenanceMessage: form.get("maintenanceMessage")
+            };
+            await window.SuperAdminRepositories.systemSettings.save(payload);
+            window.DiningOSUI.toast("System settings saved to demo storage only.", "success");
+        });
+        document.getElementById("resetSystem").addEventListener("click", async () => {
+            await window.SuperAdminRepositories.systemSettings.reset();
+            window.DiningOSUI.toast("System settings reset.", "success");
+            systemSettingsPage();
+        });
+    }
 
     async function init() {
-        const page = document.body.dataset.superPage || "super-admin.html";
-        const ok = await SuperAdminShell.initSuperShell(page);
-        if (!ok) return;
-        const renderFn = routes[page] || dashboard;
-        await renderFn();
+        const page = document.body.dataset.superPage;
+        const authorized = await SuperAdminShell.initSuperShell(page);
+        if (!authorized) return;
+        if (page === "super-admin.html") return dashboard();
+        if (page === "super-onboarding.html") return onboarding();
+        if (page === "super-restaurants.html") return restaurantsDirectory();
+        if (page === "super-applications.html") return applicationsPage();
+        if (page === "super-restaurant-activity.html") return tablePage("Restaurant Activity", "Restaurants",
+            "audit", [{label:"Actor",field:"actor"},{label:"Action",field:"action"},{label:"Target",field:"target"},{label:"Timestamp",field:"timestamp"}]);
+        if (page === "super-analytics.html") return analyticsPage();
+        if (page === "super-plans.html") return tablePage("Subscription Plans", "Subscriptions & Billing",
+            "plans", [{label:"Plan",field:"name"},{label:"Price",field:"price",money:true},{label:"Duration",field:"durationDays"},{label:"Trial",field:"trialDays"},{label:"Status",field:"status",status:true}]);
+        if (page === "super-subscriptions.html") return tablePage("Active Subscriptions", "Subscriptions & Billing",
+            "subscriptions", [{label:"Restaurant",field:"restaurant"},{label:"Plan",field:"plan"},{label:"Renewal",field:"renewal"},{label:"Amount",field:"amount",money:true},{label:"Status",field:"status",status:true}]);
+        if (page === "super-renewals.html") return tablePage("Renewals & Expiry", "Subscriptions & Billing",
+            "subscriptions", [{label:"Restaurant",field:"restaurant"},{label:"Plan",field:"plan"},{label:"Renewal",field:"renewal"},{label:"Status",field:"status",status:true}]);
+        if (page === "super-payments.html") return tablePage("Payments & Transactions", "Subscriptions & Billing",
+            "payments", [{label:"Transaction",field:"id"},{label:"Restaurant",field:"restaurant"},{label:"Reference",field:"reference"},{label:"Amount",field:"amount",money:true},{label:"Status",field:"status",status:true},{label:"Date",field:"date"}]);
+        if (page === "super-invoices.html") return tablePage("Invoices", "Subscriptions & Billing",
+            "payments", [{label:"Invoice",field:"id"},{label:"Restaurant",field:"restaurant"},{label:"Amount",field:"amount",money:true},{label:"Status",field:"status",status:true},{label:"Date",field:"date"}]);
+        if (page === "super-users.html") return usersPage("users");
+        if (page === "super-admin-accounts.html") return usersPage("admin");
+        if (page === "super-notifications.html") return tablePage("Notifications", "Platform Management",
+            "notifications", [{label:"Title",field:"title"},{label:"Message",field:"message"},{label:"Status",field:"status",status:true},{label:"Date",field:"date"}]);
+        if (page === "super-support.html") return tablePage("Support & Issues", "Platform Management",
+            "tickets", [{label:"Ticket",field:"id"},{label:"Restaurant",field:"restaurant"},{label:"Subject",field:"subject"},{label:"Priority",field:"priority"},{label:"Status",field:"status",status:true}]);
+        if (page === "super-audit.html") return tablePage("Audit Logs", "Platform Management",
+            "audit", [{label:"Actor",field:"actor"},{label:"Action",field:"action"},{label:"Target",field:"target"},{label:"Timestamp",field:"timestamp"}]);
+        if (page === "super-settings.html") return generalSettingsPage();
+        if (page === "super-branding.html") return brandingSettingsPage();
+        if (page === "super-system.html") return systemSettingsPage();
     }
 
     window.SuperAdminPages = { init };

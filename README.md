@@ -1,75 +1,58 @@
-# DiningOS
+# DiningOS Java Connector
 
-DiningOS is a multi-tenant restaurant operations, POS, QR ordering, kitchen display (KDS), inventory, and SaaS Super Admin platform built with **Java 17+**, **MariaDB**, and a **Vanilla HTML/CSS/Bootstrap 5** frontend.
+DiningOS uses a **Node.js (JavaScript)** backend server (`backend/src/`) paired
+with a minimal **Java 17 MariaDB JDBC Connector** (`backend/java/JdbcConnector.java`)
+for MariaDB access. The frontend remains HTML, Bootstrap, CSS, and vanilla
+JavaScript; this architecture keeps all application, routing, auth, billing,
+migration, and test logic in JavaScript while using Java solely for JDBC connectivity.
 
-## Key Capabilities
+## Requirements
 
-- **Multi-Tenant & Multi-Branch Operations:** Isolated restaurants (`restaurants`) and branches (`branches`) with branch switching, role-based access control (4 roles, 18 permissions), and immutable activity auditing.
-- **Unified Dining Session Workflow:** Seamless flow from Table QR scan -> menu & modifiers -> active `dining_sessions` -> POS & KDS (`kot_batch` rounds) -> consolidated session invoicing (`invoice_orders`) -> partial/full payment settlement -> atomic session closure & table release.
-- **QR Ordering & Verification:** Restaurant-wide and table-specific QR codes with configurable SMS OTP challenge, reservation checks, guest session isolation, and LAN Wi-Fi QR URL configuration.
-- **Kitchen Display System (KDS):** Real-time order queue by batch/round with item-level status progression without prematurely releasing occupied tables.
-- **Back-Office ERP:** Menu & modifiers, tables & reservations, customer CRM metrics, ingredient stock ledger (`branch_inventory_stock`), recipes (idempotent deduction), suppliers, purchase orders, wastage, expenses, and timezone-aware reports.
-- **Super Admin Console:** SaaS restaurant onboarding/applications, subscription plans & renewals, invoices & payments, support tickets, platform branding/settings, and system telemetry.
+- Node.js 18+ (tested on Node 26)
+- JDK 17
+- XAMPP MariaDB on port 3307
+- MariaDB Connector/J in `backend/lib/`
+- A verified `diningos_dev` database for local development
 
-## Technology Stack
+## Database safety
 
-| Layer | Technology |
-| :--- | :--- |
-| **Backend** | Java 17+, `com.sun.net.httpserver.HttpServer`, JDBC (`ConnectionPool`), `POSJson` |
-| **Database** | MariaDB (InnoDB, `utf8mb4_unicode_ci`) via `database/DiningOS.sql` |
-| **Frontend** | HTML5, Vanilla JS, CSS3, Bootstrap 5.3.3, Bootstrap Icons |
-| **Web Server** | XAMPP Apache (frontend static assets) + Java backend on port `8080` |
+The application defaults to `DININGOS_ENV=development`, which connects only to
+`diningos_dev`. It will not use the original `diningos` schema in development.
+Production requires explicit connection variables and targets `diningos`;
+tests require an explicit isolated database name other than `diningos` or
+`diningos_dev`.
 
-## Repository Layout
+Configure credentials in the process environment. Do not put database
+passwords in source files or command history. See
+[DATABASE_ENVIRONMENTS.md](./DATABASE_ENVIRONMENTS.md).
 
-```text
-diningos/
-├── backend/
-│   ├── lib/                   # MariaDB JDBC driver (mariadb-java-client-4.0.0.jar)
-│   ├── src/diningos/          # Java controllers, services, auth, config, database layer
-│   ├── tests/diningos/        # Integration test harness
-│   ├── .env.example           # Environment template
-│   ├── build.sh               # Clean Java compiler script -> backend/out/
-│   ├── load-dev-env.sh        # Loads backend/.env in development mode
-│   ├── run.sh                 # Builds, verifies DB readiness, starts backend
-│   ├── seed-super-admin.sh    # Interactive initial super_admin creation
-│   └── test.sh                # Integration test runner (requires DININGOS_ENV=test)
-├── database/
-│   └── DiningOS.sql           # Complete clean-install schema & base seeds (50 tables)
-├── docs/
-│   ├── ARCHITECTURE.md        # System layers, RBAC, unified dining session lifecycle
-│   ├── CONFIGURATION.md       # Environment variables & LAN QR Wi-Fi instructions
-│   ├── DATABASE.md            # Schema modules, constraints, backup/restore
-│   ├── INSTALLATION.md        # Step-by-step XAMPP + MariaDB + JDK install guide
-│   └── TROUBLESHOOTING.md     # Common setup, DB, OTP, and LAN networking fixes
-└── frontend/
-    ├── assets/                # CSS tokens/themes, API client, repositories, module scripts
-    └── *.html                 # Auth, POS, KDS, QR menu, Back-office & Super Admin UI
+## Start the API
+
+From `backend/`:
+
+```sh
+./run.sh
 ```
 
-## Quick Start
+The API listens on port 8080 by default. Check
+`http://127.0.0.1:8080/api/health`; the health response does not return database
+credentials or schema details.
 
-1. **Start XAMPP** (`Apache` and `MySQL/MariaDB`).
-2. **Import Database:** In `http://localhost/phpmyadmin`, create an empty database (e.g., `diningos_dev`) and import **`database/DiningOS.sql`**.
-3. **Configure Environment:**
-   ```bash
-   cp backend/.env.example backend/.env
-   # Edit DININGOS_DB_URL port (3307 or 3306 for XAMPP), user, and password
-   ```
-4. **Create Super Admin & Start Backend:**
-   ```bash
-   cd backend
-   ./seed-super-admin.sh
-   ./run.sh
-   ```
-5. **Open DiningOS:**
-   - Staff Login: `http://localhost/diningos/frontend/login.html`
-   - Backend Health: `http://127.0.0.1:8080/api/health`
+## Migrations
 
-## Documentation
+Migration commands are restricted to development or test databases. V1 is a
+baseline for the verified existing schema and does not contain live restaurant
+or user records. Follow [MIGRATIONS.md](./MIGRATIONS.md) before applying or
+baseline-stamping a database.
 
-- [Installation & Startup Guide](docs/INSTALLATION.md)
-- [Configuration & LAN QR Reference](docs/CONFIGURATION.md)
-- [Architecture Overview](docs/ARCHITECTURE.md)
-- [Database Operations & Schema](docs/DATABASE.md)
-- [Troubleshooting Guide](docs/TROUBLESHOOTING.md)
+## Tests
+
+The integration suite runs against an isolated, already migrated test schema.
+It does not create or drop databases. See [BACKEND_TESTING.md](./BACKEND_TESTING.md).
+
+## Security notes
+
+Authentication uses PBKDF2-HMAC-SHA256 password hashes, random server-side
+sessions, and an HttpOnly `DININGOS_SESSION` cookie. Authorization is enforced
+in the Java API. Review [SECURITY_ARCHITECTURE.md](./SECURITY_ARCHITECTURE.md)
+before deployment.
