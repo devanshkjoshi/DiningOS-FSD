@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>DiningOS | Waiter Order Pad</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/app.css">
+    <style>
+        .waiter-wrap {
+            max-width: 1080px;
+            margin: 0 auto;
+        }
+
+        .waiter-stepper-nav {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 14px;
+        }
+
+        .waiter-step-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 6px 12px;
+            border-radius: 999px;
+            border: 1px solid var(--dos-border);
+            background: var(--dos-surface);
+            color: var(--dos-muted);
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .waiter-step-chip.is-current {
+            background: var(--dos-charcoal);
+            color: #fff;
+            border-color: var(--dos-charcoal);
+        }
+
+        .waiter-step-chip.is-done {
+            background: #ecfdf5;
+            border-color: #a7f3d0;
+            color: var(--dos-success);
+            cursor: pointer;
+        }
+
+        .waiter-service-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
+            background: linear-gradient(120deg, #1b1d1b 0%, #2a241d 100%);
+            color: #fff;
+            border: 1px solid #2e302d;
+            border-radius: var(--dos-radius-md);
+            padding: 11px 15px;
+            margin-bottom: 14px;
+            box-shadow: var(--dos-shadow-sm);
+        }
+
+        .waiter-alert-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            background: rgba(255, 255, 255, 0.1);
+            color: #f4f4ef;
+            border-radius: 999px;
+            padding: 6px 12px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .waiter-alert-pill.has-ready {
+            border-color: #4ade80;
+            background: rgba(22, 163, 74, 0.25);
+            color: #bbf7d0;
+            animation: waiterReadyPulse 2s infinite;
+        }
+
+        .waiter-alert-pill.has-calls {
+            border-color: #fbbf24;
+            background: rgba(217, 119, 6, 0.26);
+            color: #fde68a;
+        }
+
+        @keyframes waiterReadyPulse {
+            0% {
+                box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.35);
+            }
+
+            70% {
+                box-shadow: 0 0 0 6px rgba(22, 163, 74, 0);
+            }
+
+            100% {
+                box-shadow: 0 0 0 0 rgba(22, 163, 74, 0);
+            }
+        }
+
+        .waiter-service-drawer {
+            background: #fff;
+            border: 1px solid var(--dos-border-strong);
+            border-radius: var(--dos-radius-md);
+            padding: 12px 14px;
+            margin-bottom: 14px;
+            box-shadow: var(--dos-shadow-md);
+        }
+
+        .waiter-step-tabs {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 14px;
+        }
+
+        .waiter-filter-pill {
+            border: 1px solid var(--dos-border-strong);
+            background: #fff;
+            border-radius: 999px;
+            padding: 7px 14px;
+            font-size: 13px;
+            font-weight: 650;
+            cursor: pointer;
+            transition: all 120ms ease;
+        }
+
+        .waiter-filter-pill.active {
+            background: #1d201d;
+            color: #fff;
+            border-color: #1d201d;
+        }
+
+        .waiter-table-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+            gap: 12px;
+        }
+
+        .waiter-table-card {
+            border: 1.5px solid var(--dos-border-strong);
+            border-radius: var(--dos-radius-md);
+            background: #fff;
+            padding: 14px;
+            text-align: left;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 8px;
+            min-height: 132px;
+            cursor: pointer;
+            transition: transform .12s ease, border-color .12s ease, box-shadow .12s ease;
+        }
+
+        .waiter-table-card:hover {
+            border-color: #1d201d;
+            transform: translateY(-2px);
+            box-shadow: var(--dos-shadow-sm);
+        }
+
+        .waiter-table-card[data-status="available"] {
+            border-color: #cbe3d3;
+            background: #f9fcfa;
+        }
+
+        .waiter-table-card[data-status="occupied"] {
+            border-color: #e6a856;
+            background: #fffaf0;
+        }
+
+        .waiter-table-card[data-status="reserved"] {
+            border-color: #93c5fd;
+            background: #f5f9ff;
+        }
+
+        .waiter-table-card.has-ready-food {
+            border-color: #16a34a;
+            box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.22);
+        }
+
+        .waiter-table-num {
+            font-size: 20px;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            color: var(--dos-charcoal);
+        }
+
+        .waiter-table-bar {
+            position: sticky;
+            top: 76px;
+            z-index: 20;
+            background: rgba(255, 255, 255, 0.96);
+            backdrop-filter: blur(8px);
+            border: 1px solid var(--dos-border-strong);
+            border-radius: var(--dos-radius-md);
+            padding: 12px 14px;
+            margin-bottom: 14px;
+            box-shadow: var(--dos-shadow-sm);
+        }
+
+        .waiter-cat-bar {
+            display: flex;
+            gap: 8px;
+            overflow-x: auto;
+            padding: 4px 0 12px;
+        }
+
+        .waiter-cat-btn {
+            white-space: nowrap;
+            border: 1px solid var(--dos-border);
+            background: #fff;
+            padding: 8px 14px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 650;
+            cursor: pointer;
+        }
+
+        .waiter-cat-btn.active {
+            background: #1d201d;
+            color: #fff;
+            border-color: #1d201d;
+        }
+
+        .waiter-menu-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 12px;
+        }
+
+        .waiter-dish-card {
+            border: 1px solid var(--dos-border);
+            border-radius: var(--dos-radius-md);
+            background: #fff;
+            padding: 13px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 10px;
+            transition: border-color .12s ease, box-shadow .12s ease;
+        }
+
+        .waiter-dish-card:hover {
+            border-color: var(--dos-border-strong);
+        }
+
+        .waiter-dish-card.in-cart {
+            border-color: #1d201d;
+            box-shadow: 0 0 0 1px #1d201d;
+            background: #fcfcfa;
+        }
+
+        .waiter-dish-thumb {
+            width: 52px;
+            height: 52px;
+            border-radius: 8px;
+            object-fit: cover;
+            background: #f1f2ed;
+            flex-shrink: 0;
+        }
+
+        .waiter-stepper {
+            display: inline-flex;
+            align-items: center;
+            border: 1px solid #1d201d;
+            border-radius: 8px;
+            overflow: hidden;
+            background: #fff;
+        }
+
+        .waiter-stepper button {
+            border: 0;
+            background: #1d201d;
+            color: #fff;
+            width: 36px;
+            height: 34px;
+            font-weight: 700;
+            font-size: 16px;
+            line-height: 1;
+            cursor: pointer;
+        }
+
+        .waiter-stepper span {
+            min-width: 32px;
+            text-align: center;
+            font-weight: 800;
+            font-size: 14px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        body.waiter-has-cart .dos-content {
+            padding-bottom: 98px;
+        }
+
+        .waiter-floating-bar {
+            position: fixed;
+            left: 12px;
+            right: 12px;
+            bottom: 14px;
+            z-index: 950;
+            max-width: 720px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 12px 16px;
+            border-radius: 16px;
+            background: linear-gradient(120deg, #161816 0%, #2b221b 100%);
+            color: #fff;
+            box-shadow: 0 16px 36px rgba(20, 22, 20, 0.36);
+        }
+
+        .waiter-dish-thumb-empty {
+            width: 52px;
+            height: 52px;
+            border-radius: 10px;
+            display: grid;
+            place-items: center;
+            background: linear-gradient(135deg, #fdf2ea, #f5efe6);
+            color: var(--dos-brand);
+            font-size: 20px;
+            flex-shrink: 0;
+        }
+
+        .waiter-floating-bar.d-none {
+            display: none !important;
+        }
+
+        @media (max-width: 991.98px) {
+            .waiter-table-bar {
+                top: 72px;
+            }
+        }
+
+        @media (max-width: 575.98px) {
+            .waiter-table-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            .waiter-menu-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body class="dos-app">
+
+    <aside id="dosSidebar"></aside>
+
+    <div class="dos-main">
+        <header class="dos-topbar">
+            <div class="d-flex align-items-center gap-3">
+                <button type="button" id="dosMobileToggle" class="dos-btn dos-mobile-toggle"
+                    aria-label="Toggle navigation">
+                    <i class="bi bi-list"></i>
+                </button>
+                <div>
+                    <div class="dos-page-kicker mb-0">Waiter Order Pad</div>
+                    <div class="small fw-bold" id="waiterRestaurantName">Loading...</div>
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-2 ms-auto">
+                <select id="waiterBranchSelect" class="dos-select d-none" style="width:auto;min-height:36px"
+                    aria-label="Active branch"></select>
+                <button type="button" class="dos-btn" id="waiterRingToggle"
+                    title="Toggle phone ring alert for table calls">
+                    <i class="bi bi-bell-fill text-warning"></i> Ring On
+                </button>
+                <a href="orders.html" class="dos-btn"><i class="bi bi-bag"></i> Orders</a>
+            </div>
+        </header>
+
+        <main class="dos-content">
+            <div class="waiter-wrap">
+                <div id="waiterRingUnlockBanner"
+                    class="alert alert-warning d-flex justify-content-between align-items-center py-2 px-3 small mb-3 d-none">
+                    <span><i class="bi bi-telephone-inbound me-1"></i>Tap <strong>Enable Ring Alerts</strong> so your
+                        phone rings when a table calls or food is ready.</span>
+                    <button type="button" class="dos-btn dos-btn-primary" id="waiterEnableRingBtn"
+                        style="min-height:30px;padding:4px 10px;font-size:12px">Enable Ring Alerts</button>
+                </div>
+
+                <!-- LIVE SERVICE QUEUE BAR (FOOD READY + GUEST CALLS) -->
+                <div class="waiter-service-bar d-none" id="waiterServiceBar">
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <span class="dos-live-dot"></span>
+                        <strong class="small me-1">Floor Queue:</strong>
+                        <button type="button" class="waiter-alert-pill" id="waiterReadyPill">
+                            <i class="bi bi-check2-circle"></i> <span id="waiterReadyPillText">0 Food Ready</span>
+                        </button>
+                        <button type="button" class="waiter-alert-pill" id="waiterCallsPill">
+                            <i class="bi bi-bell"></i> <span id="waiterCallsPillText">0 Guest Alerts</span>
+                        </button>
+                    </div>
+                    <button type="button" class="dos-btn dos-btn-glass" id="waiterToggleQueueBtn"
+                        style="min-height:30px;padding:3px 10px;font-size:12px">
+                        Show Queue <i class="bi bi-chevron-down"></i>
+                    </button>
+                </div>
+                <div class="waiter-service-drawer d-none" id="waiterServiceDrawer"></div>
+
+                <div class="waiter-stepper-nav" id="waiterStepperNav">
+                    <button type="button" class="waiter-step-chip is-current" id="waiterStep1Chip"><span>1</span> Pick
+                        Table</button>
+                    <span class="text-secondary small">→</span>
+                    <span class="waiter-step-chip" id="waiterStep2Chip"><span>2</span> Select Dishes</span>
+                    <span class="text-secondary small">→</span>
+                    <span class="waiter-step-chip" id="waiterStep3Chip"><span>3</span> Review &amp; Send KOT</span>
+                </div>
+
+                <div id="waiterLoading" class="dos-loading">
+                    <span class="spinner-border spinner-border-sm me-2"></span>
+                    Loading live tables &amp; menu...
+                </div>
+
+                <div id="waiterError" class="alert alert-danger d-none"></div>
+
+                <!-- STEP 1: TABLE PICKER -->
+                <section id="waiterTableStep" class="d-none">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                        <div>
+                            <div class="dos-page-kicker mb-0">Step 1 · Select Table</div>
+                            <h1 class="h5 fw-bold mb-0">Live Restaurant Floor</h1>
+                            <div class="small text-secondary" id="waiterTableHint">Tap a table to start an order, add
+                                rounds, or serve ready dishes</div>
+                        </div>
+                        <button type="button" class="dos-btn" id="waiterRefreshTables">
+                            <i class="bi bi-arrow-clockwise"></i> Refresh
+                        </button>
+                    </div>
+
+                    <div class="waiter-step-tabs" id="waiterTableFilters">
+                        <button type="button" class="waiter-filter-pill active" data-tfilter="all">All</button>
+                        <button type="button" class="waiter-filter-pill" data-tfilter="available">Free</button>
+                        <button type="button" class="waiter-filter-pill" data-tfilter="occupied">Occupied</button>
+                    </div>
+
+                    <div class="waiter-table-grid" id="waiterTableGrid"></div>
+                </section>
+
+                <!-- STEP 2: MENU ORDER TAKING -->
+                <section id="waiterMenuStep" class="d-none">
+                    <div class="waiter-table-bar">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                            <div>
+                                <div class="d-flex align-items-center gap-2 flex-wrap">
+                                    <span class="h6 fw-bold mb-0" id="selectedTableTitle">Table</span>
+                                    <span id="selectedTableBadge"></span>
+                                    <span class="dos-badge dos-badge-neutral d-none"
+                                        id="selectedTableBillBadge">₹0.00</span>
+                                </div>
+                                <div class="small text-secondary" id="selectedTableSub">Ready to take order</div>
+                            </div>
+                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                <button type="button" class="dos-btn d-none"
+                                    style="border-color:#86efac;background:#ecfdf5;color:#15803d"
+                                    id="waiterServeReadyBtn">
+                                    <i class="bi bi-check2-circle"></i> Mark Food Served
+                                </button>
+                                <button type="button" class="dos-btn d-none" id="toggleActiveOrdersBtn">
+                                    <i class="bi bi-receipt"></i> Table Items
+                                </button>
+                                <button type="button" class="dos-btn d-none" id="waiterMoveTableBtn">
+                                    <i class="bi bi-arrow-left-right"></i> Move Table
+                                </button>
+                                <button type="button" class="dos-btn" id="changeTableBtn">
+                                    <i class="bi bi-grid-3x3-gap"></i> Switch Table
+                                </button>
+                            </div>
+                        </div>
+                        <div id="activeSessionSummaryBox" class="d-none mt-3 pt-2 border-top small"></div>
+                    </div>
+
+                    <div class="input-group mb-2">
+                        <input type="search" id="waiterMenuSearch" class="dos-search form-control"
+                            placeholder="Search dishes quickly (e.g. paneer, pizza, tea)...">
+                        <button type="button" class="dos-btn d-none" id="waiterClearSearchBtn" title="Clear search"><i
+                                class="bi bi-x-lg"></i></button>
+                    </div>
+
+                    <div class="waiter-cat-bar" id="waiterCategoryBar"></div>
+
+                    <div class="waiter-menu-grid" id="waiterMenuGrid"></div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <!-- FLOATING SEND BAR -->
+    <div id="waiterFloatingBar" class="waiter-floating-bar d-none" role="region" aria-label="Order summary">
+        <div>
+            <div class="fw-bold" id="waiterCartCountLabel">0 items · ₹0.00</div>
+            <div style="font-size:12px;color:#d0d3ce" id="waiterCartTargetLabel">Table</div>
+        </div>
+        <button type="button" class="dos-btn dos-btn-brand px-4 py-2" id="openReviewBtn">
+            Review &amp; Send <i class="bi bi-arrow-right ms-1"></i>
+        </button>
+    </div>
+
+    <!-- MOVE TABLE MODAL -->
+    <div class="modal fade" id="waiterMoveTableModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div>
+                        <div class="dos-page-kicker mb-0">Table Transfer</div>
+                        <h5 class="modal-title mb-0" id="waiterMoveTableTitle">Move Table</h5>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small text-secondary mb-3" id="waiterMoveTableSub">Choose an available table to transfer
+                        this active dining session and all its orders:</p>
+                    <div class="waiter-table-grid" id="waiterMoveTableGrid"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- RESERVED TABLE PHONE VERIFICATION MODAL -->
+    <div class="modal fade" id="waiterVerifyResModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div>
+                        <div class="dos-page-kicker mb-0">Reserved Table Check</div>
+                        <h5 class="modal-title mb-0" id="waiterVerifyResTitle">Verify Reservation</h5>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <form id="waiterVerifyResForm">
+                    <div class="modal-body">
+                        <div class="alert alert-warning small mb-3" id="waiterVerifyResHint">
+                            This table is reserved. Ask the guest for their reservation mobile number before taking
+                            their order.
+                        </div>
+                        <label class="dos-label" for="waiterVerifyPhoneInput">Guest Mobile Number *</label>
+                        <input type="tel" inputmode="tel" maxlength="20" class="dos-field" id="waiterVerifyPhoneInput"
+                            placeholder="e.g. 9876543210" required>
+                        <div class="small text-danger mt-2 d-none" id="waiterVerifyResError"></div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="dos-btn" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="dos-btn dos-btn-primary" id="waiterVerifyResSubmit">
+                            <i class="bi bi-shield-check"></i> Verify &amp; Open Menu
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODIFIER PICKER MODAL (ONLY SHOWN WHEN AN ITEM HAS MODIFIERS) -->
+    <div class="modal fade" id="waiterModModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="waiterModTitle">Customize</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" id="waiterModBody"></div>
+                <div class="modal-footer">
+                    <button type="button" class="dos-btn" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="dos-btn dos-btn-primary" id="waiterConfirmMod">Add Item</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SIMPLE REVIEW & SEND MODAL -->
+    <div class="modal fade" id="waiterReviewModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div>
+                        <h5 class="modal-title mb-0" id="waiterReviewTitle">Send to Kitchen</h5>
+                        <div class="small text-secondary" id="waiterReviewSubtitle"></div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="waiterReviewLines" class="mb-3"></div>
+                    <div class="mb-2">
+                        <label class="dos-label" for="waiterOrderNote">Kitchen Note (optional)</label>
+                        <input type="text" class="dos-field" id="waiterOrderNote" maxlength="255"
+                            placeholder="e.g., Less spicy, serve starters first">
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center border-top pt-3 mt-3">
+                        <span class="text-secondary small">Estimated Total (before tax/service)</span>
+                        <strong class="fs-5" id="waiterReviewTotal">₹0.00</strong>
+                    </div>
+                </div>
+                <div class="modal-footer d-flex justify-content-between">
+                    <button type="button" class="dos-btn text-danger" id="waiterClearCartBtn">Clear</button>
+                    <button type="button" class="dos-btn dos-btn-primary px-4" id="waiterSendOrderBtn">
+                        <i class="bi bi-send-check me-1"></i> Send to Kitchen
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="assets/js/components/diningos-ui.js"></script>
+    <script src="assets/js/components/diningos-layout.js"></script>
+    <script src="assets/js/services/api/api-client.js"></script>
+    <script src="assets/js/services/repositories/real-repositories.js"></script>
+    <script src="assets/js/services/repositories/repository-provider.js"></script>
+    <script src="assets/js/waiter.js"></script>
+</body>
+
+</html>

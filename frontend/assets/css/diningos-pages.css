@@ -1,28 +1,322 @@
 @import url("./diningos-tokens.css");
 
+.dos-hero-banner {
+    background: linear-gradient(120deg, #171917 0%, #242724 58%, #34261c 100%);
+    color: #f8f7f2;
+    border-radius: var(--dos-radius-lg);
+    padding: 22px 24px;
+    margin-bottom: 18px;
+    box-shadow: var(--dos-shadow-md);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+}
+
+.dos-hero-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    color: #e6dfd5;
+    font-size: 11px;
+    font-weight: 680;
+    margin-bottom: 8px;
+}
+
+.dos-hero-title {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: #ffffff;
+}
+
+.dos-hero-sub {
+    color: #c8c6be;
+    font-size: 13px;
+    margin-top: 4px;
+}
+
+.dos-btn-brand {
+    border-color: var(--dos-brand);
+    background: var(--dos-brand);
+    color: #ffffff;
+}
+
+.dos-btn-brand:hover {
+    border-color: #a94910;
+    background: #a94910;
+    color: #ffffff;
+}
+
+.dos-btn-glass {
+    border-color: rgba(255, 255, 255, 0.22);
+    background: rgba(255, 255, 255, 0.1);
+    color: #ffffff;
+}
+
+.dos-btn-glass:hover {
+    border-color: rgba(255, 255, 255, 0.4);
+    background: rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+}
+
 .dos-stat-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 12px;
-    margin-bottom: 20px;
+    gap: 14px;
+    margin-bottom: 18px;
 }
 
 .dos-stat {
-    min-height: 118px;
+    min-height: 126px;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow: hidden;
+    transition: border-color 140ms ease, transform 140ms ease, box-shadow 140ms ease;
+}
+
+.dos-stat::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 3px;
+    background: var(--dos-border-strong);
+}
+
+.dos-stat.is-sales::before {
+    background: var(--dos-success);
+}
+
+.dos-stat.is-orders::before {
+    background: var(--dos-brand);
+}
+
+.dos-stat.is-tables::before {
+    background: var(--dos-info);
+}
+
+.dos-stat.is-stock::before {
+    background: var(--dos-charcoal);
+}
+
+.dos-stat-link {
+    text-decoration: none;
+    color: inherit;
+}
+
+.dos-stat-link:hover {
+    border-color: var(--dos-border-strong);
+    transform: translateY(-2px);
+    box-shadow: var(--dos-shadow-md);
+}
+
+.dos-stat-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.dos-stat-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    display: grid;
+    place-items: center;
+    font-size: 16px;
+    background: #f2f3ee;
+    color: var(--dos-charcoal);
+}
+
+.dos-stat-icon.is-sales {
+    background: #eaf5ee;
+    color: var(--dos-success);
+}
+
+.dos-stat-icon.is-orders {
+    background: #fff4e5;
+    color: var(--dos-warning);
+}
+
+.dos-stat-icon.is-tables {
+    background: #e8f1f8;
+    color: var(--dos-info);
+}
+
+.dos-stat-icon.is-stock {
+    background: #faeaea;
+    color: var(--dos-danger);
 }
 
 .dos-stat-label {
     color: var(--dos-muted);
     font-size: 12px;
-    font-weight: 650;
+    font-weight: 660;
 }
 
 .dos-stat-value {
-    margin-top: 18px;
+    margin-top: 10px;
     color: var(--dos-charcoal);
-    font-size: 26px;
-    font-weight: 780;
+    font-size: 27px;
+    font-weight: 790;
     letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+}
+
+.dos-quick-strip {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 18px;
+}
+
+.dos-quick-tile {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 13px;
+    background: var(--dos-surface);
+    border: 1px solid var(--dos-border);
+    border-radius: var(--dos-radius-md);
+    color: var(--dos-text);
+    text-decoration: none;
+    transition: border-color 120ms ease, background 120ms ease, transform 120ms ease;
+}
+
+.dos-quick-tile:hover {
+    border-color: #202220;
+    background: var(--dos-surface-muted);
+    transform: translateY(-1px);
+    color: var(--dos-charcoal);
+}
+
+.dos-quick-tile i {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    background: #f2f3ee;
+    font-size: 15px;
+    flex-shrink: 0;
+}
+
+.dos-mini-floor {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+    gap: 10px;
+}
+
+.dos-mini-table {
+    border: 1.5px solid var(--dos-border-strong);
+    border-radius: var(--dos-radius-sm);
+    background: #fff;
+    padding: 11px 12px;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 6px;
+    min-height: 92px;
+    cursor: pointer;
+    transition: transform 110ms ease, border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.dos-mini-table:hover {
+    border-color: #1d201d;
+    transform: translateY(-1px);
+    box-shadow: var(--dos-shadow-sm);
+}
+
+.dos-mini-table[data-status="available"] {
+    background: #f7fbf8;
+    border-color: #cbe3d3;
+}
+
+.dos-mini-table[data-status="occupied"] {
+    background: #fff8eb;
+    border-color: #e7b568;
+}
+
+.dos-mini-table[data-status="reserved"] {
+    background: #eef4fa;
+    border-color: #bfd5ea;
+}
+
+.dos-live-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #247849;
+    display: inline-block;
+    box-shadow: 0 0 0 0 rgba(36, 120, 73, 0.6);
+    animation: dosLivePulse 2s infinite;
+}
+
+@keyframes dosLivePulse {
+    0% {
+        box-shadow: 0 0 0 0 rgba(36, 120, 73, 0.55);
+    }
+
+    70% {
+        box-shadow: 0 0 0 7px rgba(36, 120, 73, 0);
+    }
+
+    100% {
+        box-shadow: 0 0 0 0 rgba(36, 120, 73, 0);
+    }
+}
+
+.dos-progress-track {
+    height: 7px;
+    border-radius: 999px;
+    background: #eceee8;
+    overflow: hidden;
+}
+
+.dos-progress-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: #202220;
+    transition: width 260ms ease;
+}
+
+.dos-alert-feed {
+    max-height: 360px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.dos-alert-card {
+    border: 1px solid var(--dos-border);
+    border-left: 3px solid var(--dos-warning);
+    border-radius: var(--dos-radius-sm);
+    background: var(--dos-surface-muted);
+    padding: 10px 12px;
+}
+
+.dos-alert-card.is-bill {
+    border-left-color: var(--dos-success);
+    background: #f6fbf8;
+}
+
+.dos-alert-card.is-water {
+    border-left-color: var(--dos-info);
+    background: #f5f9fc;
+}
+
+.dos-alert-card.is-ready {
+    border-left-color: #16a34a;
+    background: #f2fbf5;
 }
 
 .dos-toolbar {
@@ -75,6 +369,25 @@
     border-top-color: var(--dos-success);
 }
 
+.dos-ticket-new {
+    animation: dosTicketPulse 1.6s ease-out 2;
+    box-shadow: 0 0 0 2px rgba(154, 116, 39, 0.35);
+}
+
+@keyframes dosTicketPulse {
+    0% {
+        box-shadow: 0 0 0 0 rgba(154, 116, 39, 0.55);
+    }
+
+    70% {
+        box-shadow: 0 0 0 10px rgba(154, 116, 39, 0);
+    }
+
+    100% {
+        box-shadow: 0 0 0 2px rgba(154, 116, 39, 0.35);
+    }
+}
+
 .dos-ticket-list {
     margin: 14px 0;
     padding: 0;
@@ -98,8 +411,8 @@
     align-content: start;
     padding: 24px;
     background:
-        linear-gradient(rgba(45,48,45,.035) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(45,48,45,.035) 1px, transparent 1px),
+        linear-gradient(rgba(45, 48, 45, .035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(45, 48, 45, .035) 1px, transparent 1px),
         #fff;
     background-size: 24px 24px;
     border: 1px solid var(--dos-border);
@@ -197,31 +510,52 @@
     align-self: start;
 }
 
+.dos-table tbody tr {
+    transition: background 100ms ease;
+}
+
+.dos-table tbody tr:hover {
+    background: var(--dos-surface-muted);
+}
+
+@media (max-width: 1199.98px) {
+    .dos-quick-strip {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
 @media (max-width: 991.98px) {
     .dos-stat-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+
     .dos-profile-grid,
     .dos-qr-menu {
         grid-template-columns: 1fr;
     }
+
     .dos-floor {
         grid-template-columns: repeat(2, minmax(130px, 1fr));
     }
 }
 
 @media (max-width: 575.98px) {
+
     .dos-stat-grid,
-    .dos-filter-grid {
-        grid-template-columns: 1fr;
+    .dos-filter-grid,
+    .dos-quick-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+
     .dos-toolbar {
         align-items: stretch;
         flex-direction: column;
     }
+
     .dos-toolbar-actions {
         flex-wrap: wrap;
     }
+
     .dos-floor {
         grid-template-columns: 1fr;
     }

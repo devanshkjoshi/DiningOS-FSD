@@ -35,6 +35,7 @@
         super_admin: "super-admin.html",
         restaurant_admin: "dashboard.html",
         cashier: "pos.html",
+        waiter: "waiter.html",
         kitchen_staff: "kitchen.html"
       };
       location.href = destinations[me.user.role] || "dashboard.html";
@@ -42,7 +43,7 @@
       if (error.status === 401) {
         showMessage(error.message || "Invalid email or password.");
       } else {
-        showMessage(error.message || "Cannot reach DiningOS API. Make sure the Java backend is running.");
+        showMessage(error.message || "Cannot reach DiningOS API. Make sure the backend is running.");
       }
     } finally {
       submitButton.disabled = false;

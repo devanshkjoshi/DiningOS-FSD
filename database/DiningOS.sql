@@ -96,6 +96,7 @@ CREATE TABLE `restaurant_settings` (
   `order_types_enabled` varchar(80) NOT NULL DEFAULT 'dine_in,takeaway,delivery',
   `auto_deduct_inventory` tinyint(1) NOT NULL DEFAULT 1,
   `require_qr_otp` tinyint(1) NOT NULL DEFAULT 1,
+  `upi_id` varchar(120) DEFAULT NULL,
   `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`id`),
   UNIQUE KEY `restaurant_id` (`restaurant_id`),
@@ -979,7 +980,8 @@ INSERT INTO `roles` (`id`, `name`, `description`) VALUES
 (1, 'super_admin', 'Platform-wide administration'),
 (2, 'restaurant_admin', 'Full administration within one restaurant'),
 (3, 'cashier', 'POS, orders, billing and payment operations'),
-(4, 'kitchen_staff', 'Kitchen order preparation operations');
+(4, 'kitchen_staff', 'Kitchen order preparation operations'),
+(5, 'waiter', 'Table service and dine-in order taking');
 
 INSERT INTO `permissions` (`id`, `permission_key`, `description`) VALUES
 (1, 'platform.manage', 'Manage platform and restaurant registrations'),
@@ -1011,7 +1013,9 @@ INSERT INTO `role_permissions` (`role_id`, `permission_id`) VALUES
 -- cashier (tables.manage, orders.manage, billing.manage, inventory.view, reservations.manage, customers.manage)
 (3, 5), (3, 6), (3, 7), (3, 9), (3, 15), (3, 16),
 -- kitchen_staff (orders.manage, kitchen.manage)
-(4, 6), (4, 8);
+(4, 6), (4, 8),
+-- waiter (tables.manage, orders.manage)
+(5, 5), (5, 6);
 
 INSERT INTO `subscription_plans` (`name`, `code`, `price`, `billing_cycle`, `duration_days`, `trial_days`, `max_branches`, `max_users`, `features_json`, `is_active`) VALUES
 ('Trial', 'TRIAL', 0.00, 'trial', 15, 15, 1, 5, '["POS","Orders","KDS","QR Menu"]', 1),
@@ -1022,5 +1026,29 @@ INSERT INTO `platform_settings` (`setting_group`, `settings_json`) VALUES
 ('general', '{"platformName":"DiningOS","supportEmail":"support@diningos.local","defaultCurrency":"INR","defaultTimezone":"Asia/Kolkata","taxRegistrationName":"DiningOS Platform","billingContact":"billing@diningos.local","defaultTrialDays":15,"gracePeriodDays":7,"businessAddress":"","legalEntityName":"DiningOS Technologies"}'),
 ('branding', '{"platformName":"DiningOS","primaryColour":"#252725","accentColour":"#9a7427","loginHeadline":"Platform operations","loginDescription":"Manage your DiningOS restaurant network.","logoPath":"","emailFromName":"DiningOS Platform","emailReplyTo":"no-reply@diningos.local","emailFooter":"DiningOS Platform"}'),
 ('system', '{"maintenanceMode":false,"allowNewRegistrations":true,"enforceTwoFactor":false,"superAdminSessionMinutes":240,"idleTimeoutMinutes":30,"failedLoginLimit":5,"auditRetentionDays":365,"backupFrequency":"daily","maintenanceMessage":"DiningOS platform maintenance is in progress."}');
+
+CREATE TABLE IF NOT EXISTS `bill_split_invites` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `restaurant_id` bigint(20) unsigned NOT NULL,
+  `branch_id` bigint(20) unsigned DEFAULT NULL,
+  `qr_code_id` bigint(20) unsigned NOT NULL,
+  `dining_session_id` bigint(20) unsigned DEFAULT NULL,
+  `order_id` bigint(20) unsigned DEFAULT NULL,
+  `table_id` bigint(20) unsigned DEFAULT NULL,
+  `table_number` varchar(40) DEFAULT NULL,
+  `invite_token` varchar(64) NOT NULL,
+  `bill_number` varchar(60) NOT NULL,
+  `currency_code` char(3) NOT NULL DEFAULT 'INR',
+  `total_amount` decimal(12,2) NOT NULL,
+  `split_count` int(10) unsigned NOT NULL,
+  `share_amount` decimal(12,2) NOT NULL,
+  `paid_shares` int(10) unsigned NOT NULL DEFAULT 0,
+  `host_name` varchar(120) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `expires_at` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_split_invite_token` (`invite_token`),
+  KEY `idx_split_session` (`restaurant_id`,`dining_session_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 SET FOREIGN_KEY_CHECKS = 1;

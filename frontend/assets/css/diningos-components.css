@@ -9,7 +9,7 @@
 }
 
 .dos-panel {
-    padding: var(--dos-space-6);
+    padding: var(--dos-space-5);
 }
 
 .dos-card {
@@ -21,16 +21,26 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    gap: 7px;
     border: 1px solid var(--dos-border-strong);
     border-radius: var(--dos-radius-sm);
     background: var(--dos-surface);
     color: var(--dos-text);
-    padding: 8px 13px;
+    padding: 7px 13px;
     font-size: 13px;
-    font-weight: 700;
+    font-weight: 680;
     text-decoration: none;
-    transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
+    cursor: pointer;
+    transition: border-color 120ms ease, background 120ms ease, color 120ms ease, transform 90ms ease;
+}
+
+.dos-btn:active:not(:disabled) {
+    transform: translateY(1px);
+}
+
+.dos-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
 }
 
 .dos-btn:hover {

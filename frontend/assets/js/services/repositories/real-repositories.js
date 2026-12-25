@@ -78,10 +78,14 @@ window.DiningOSRealRepositories = (function () {
             bootstrap: () => api.get("/pos/bootstrap"),
             createOrder: (payload) => api.post("/pos/orders", payload),
             tableActiveSession: (tableId) => api.get(`/pos/tables/${encodeURIComponent(tableId)}/active-session`),
+            verifyTableReservation: (tableId, payload) =>
+                api.post(`/pos/tables/${encodeURIComponent(tableId)}/verify-reservation`, payload),
             getDiningSession: (sessionId) => api.get(`/pos/dining-sessions/${encodeURIComponent(sessionId)}`),
             addSessionItems: (sessionId, payload) => api.post(`/pos/dining-sessions/${encodeURIComponent(sessionId)}/items`, payload),
             generateSessionInvoice: (sessionId, payload) => api.post(`/pos/dining-sessions/${encodeURIComponent(sessionId)}/invoice`, payload || {}),
-            closeSession: (sessionId) => api.post(`/pos/dining-sessions/${encodeURIComponent(sessionId)}/close`, {})
+            closeSession: (sessionId) => api.post(`/pos/dining-sessions/${encodeURIComponent(sessionId)}/close`, {}),
+            transferSession: (sessionId, payload) =>
+                api.post(`/pos/dining-sessions/${encodeURIComponent(sessionId)}/transfer`, payload)
         },
         orders: {
             list: (params) => api.get(`/pos/orders${api.qs(params)}`),
@@ -99,7 +103,9 @@ window.DiningOSRealRepositories = (function () {
         kitchen: {
             listActive: () => api.get("/kitchen/orders"),
             updateStatus: (orderId, status, note) =>
-                api.post(`/kitchen/orders/${encodeURIComponent(orderId)}/status`, { status, note })
+                api.post(`/kitchen/orders/${encodeURIComponent(orderId)}/status`, { status, note }),
+            updateItemStatus: (itemId, status, note) =>
+                api.post(`/kitchen/items/${encodeURIComponent(itemId)}/status`, { status, note })
         },
         qrCodes: {
             list: () => api.get("/qr-codes"),
@@ -112,6 +118,12 @@ window.DiningOSRealRepositories = (function () {
             startSession: (payload) => api.post("/public/customer-sessions", payload, { skipAuthRedirect: true }),
             verifyOtp: (payload) => api.post("/public/customer-sessions/verify", payload, { skipAuthRedirect: true }),
             logoutSession: () => api.post("/public/customer-sessions/logout", {}, { skipAuthRedirect: true }),
+            callWaiter: (payload) => api.post("/public/call-waiter", payload, { skipAuthRedirect: true }),
+            requestBill: (payload) => api.post("/public/request-bill", payload, { skipAuthRedirect: true }),
+            createSplitInvite: (payload) => api.post("/public/split-bill", payload, { skipAuthRedirect: true }),
+            getSplitInvite: (inviteToken) => api.get(`/public/split-bill/${encodeURIComponent(inviteToken)}`, { skipAuthRedirect: true }),
+            actOnSplitInvite: (inviteToken, payload) =>
+                api.post(`/public/split-bill/${encodeURIComponent(inviteToken)}/action`, payload, { skipAuthRedirect: true }),
             submitOrder: (payload) => api.post("/public/orders", payload, { skipAuthRedirect: true }),
             listOrders: () => api.get("/public/orders", { skipAuthRedirect: true })
         },

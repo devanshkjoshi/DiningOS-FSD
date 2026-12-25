@@ -1,171 +1,326 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>DiningOS | Restaurant Dashboard</title>
+    <title>DiningOS | Admin Operations</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/app.css">
 </head>
+
 <body class="dos-app">
 
-<aside id="dosSidebar"></aside>
+    <aside id="dosSidebar"></aside>
 
-<div class="dos-main">
-    <header class="dos-topbar">
-        <div class="d-flex align-items-center gap-3">
-            <button type="button" id="dosMobileToggle" class="dos-btn dos-mobile-toggle" aria-label="Toggle navigation">
-                <i class="bi bi-list"></i>
-            </button>
-            <div>
-                <div class="dos-page-kicker mb-0">Restaurant Workspace</div>
-                <div class="fw-bold small" id="restaurantName">Loading...</div>
-            </div>
-        </div>
-        <div class="d-flex align-items-center gap-2 ms-auto">
-            <select id="branchSelect" class="dos-select d-none" style="width:auto;min-height:36px" aria-label="Active branch"></select>
-            <a href="orders.html" class="dos-btn" title="Notifications" id="notifBellBtn" style="position:relative">
-                <i class="bi bi-bell"></i>
-                <span class="dos-badge dos-badge-warning ms-1 d-none" id="notifBadge">0</span>
-            </a>
-            <div class="dos-profile ms-2">
-                <div class="text-end d-none d-sm-block">
-                    <div class="fw-semibold small" id="adminName">Restaurant Admin</div>
-                    <div class="text-secondary" style="font-size:11px" id="adminEmail"></div>
-                </div>
-                <div class="dos-avatar" id="adminAvatar">RA</div>
-            </div>
-        </div>
-    </header>
-
-    <main class="dos-content">
-        <div class="dos-page-header">
-            <div>
-                <div class="dos-page-kicker">Overview</div>
-                <h1 class="dos-page-title">Dashboard</h1>
-            </div>
-            <a href="pos.html" class="dos-btn dos-btn-primary">
-                <i class="bi bi-plus-lg"></i>New POS Order
-            </a>
-        </div>
-
-        <div id="dashboardLoading" class="dos-loading">
-            <span class="spinner-border spinner-border-sm me-2"></span>
-            Loading restaurant dashboard...
-        </div>
-
-        <div id="dashboardError" class="alert alert-danger d-none"></div>
-
-        <div id="dashboardContent" class="d-none">
-            <div class="dos-stat-grid">
-                <div class="dos-card dos-stat">
-                    <div class="dos-stat-label">Today's Sales</div>
-                    <div class="dos-stat-value" id="todaySales">₹0.00</div>
-                    <div class="small text-secondary mt-2">Recorded payments today</div>
-                </div>
-                <div class="dos-card dos-stat">
-                    <div class="dos-stat-label">Today's Orders</div>
-                    <div class="dos-stat-value" id="todayOrders">0</div>
-                    <div class="small text-secondary mt-2">Orders received today</div>
-                </div>
-                <div class="dos-card dos-stat">
-                    <div class="dos-stat-label">Active Orders</div>
-                    <div class="dos-stat-value" id="activeOrders">0</div>
-                    <div class="small text-secondary mt-2">Currently in progress</div>
-                </div>
-                <div class="dos-card dos-stat">
-                    <div class="dos-stat-label">Completed Today</div>
-                    <div class="dos-stat-value" id="completedOrders">0</div>
-                    <div class="small text-secondary mt-2">Successfully completed</div>
+    <div class="dos-main">
+        <header class="dos-topbar">
+            <div class="d-flex align-items-center gap-3">
+                <button type="button" id="dosMobileToggle" class="dos-btn dos-mobile-toggle"
+                    aria-label="Toggle navigation">
+                    <i class="bi bi-list"></i>
+                </button>
+                <div>
+                    <div class="dos-page-kicker mb-0">Restaurant Command Center</div>
+                    <div class="fw-bold small" id="restaurantName">Loading...</div>
                 </div>
             </div>
-
-            <div class="row g-3 mb-4">
-                <div class="col-12 col-lg-4">
-                    <div class="dos-panel h-100">
-                        <h2 class="h6 fw-bold mb-3">Menu Overview</h2>
-                        <div class="d-flex justify-content-between align-items-center mb-3">
-                            <div>
-                                <div class="text-secondary small">Active Menu Items</div>
-                                <div class="fs-3 fw-bold" id="totalMenuItems">0</div>
-                            </div>
-                            <i class="bi bi-journal-richtext fs-2 text-secondary"></i>
+            <div class="d-flex align-items-center gap-2 ms-auto">
+                <span class="dos-badge dos-badge-success d-none d-md-inline-flex gap-1" id="dashLivePill"
+                    title="Auto-refreshes every 15s">
+                    <span class="dos-live-dot"></span> Live
+                </span>
+                <select id="branchSelect" class="dos-select d-none" style="width:auto;min-height:36px"
+                    aria-label="Active branch"></select>
+                <div class="position-relative">
+                    <button type="button" class="dos-btn" title="Notifications" id="notifBellBtn"
+                        aria-label="Open notifications">
+                        <i class="bi bi-bell"></i>
+                        <span class="dos-badge dos-badge-warning ms-1 d-none" id="notifBadge">0</span>
+                    </button>
+                    <div id="dashNotifDrawer" class="dos-panel d-none"
+                        style="position:absolute;right:0;top:46px;width:min(360px,90vw);max-height:420px;overflow-y:auto;z-index:1050;padding:14px">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <strong class="small">Live Alerts</strong>
+                            <button type="button" id="dashMarkAllReadTop" class="btn btn-link btn-sm p-0">Mark all
+                                read</button>
                         </div>
-                        <div class="d-flex justify-content-between pt-2 border-top">
-                            <span class="text-secondary small">Available right now</span>
-                            <strong id="availableMenuItems">0</strong>
+                        <div id="dashNotifDrawerList" class="small text-secondary">Loading...</div>
+                    </div>
+                </div>
+                <div class="dos-profile ms-1">
+                    <div class="text-end d-none d-sm-block">
+                        <div class="fw-semibold small" id="adminName">Restaurant Admin</div>
+                        <div class="text-secondary" style="font-size:11px" id="adminEmail"></div>
+                    </div>
+                    <div class="dos-avatar" id="adminAvatar">RA</div>
+                </div>
+            </div>
+        </header>
+
+        <main class="dos-content">
+            <div class="dos-hero-banner">
+                <div>
+                    <div class="dos-hero-kicker">
+                        <span class="dos-live-dot"></span>
+                        <span id="dashLastUpdated">Live Restaurant Operations</span>
+                    </div>
+                    <h1 class="dos-hero-title" id="dashHeroGreeting">Welcome back</h1>
+                    <div class="dos-hero-sub" id="dashHeroSub">Loading today’s floor &amp; kitchen pulse…</div>
+                </div>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <button type="button" class="dos-btn dos-btn-glass" id="dashRefreshBtn" title="Refresh now">
+                        <i class="bi bi-arrow-clockwise"></i> Refresh
+                    </button>
+                    <a href="waiter.html" class="dos-btn dos-btn-glass">
+                        <i class="bi bi-tablet"></i> Waiter Pad
+                    </a>
+                    <a href="kitchen.html" class="dos-btn dos-btn-glass">
+                        <i class="bi bi-fire"></i> Kitchen KDS
+                    </a>
+                    <a href="pos.html" class="dos-btn dos-btn-brand">
+                        <i class="bi bi-plus-lg"></i> New POS Order
+                    </a>
+                </div>
+            </div>
+
+            <div id="dashboardLoading" class="dos-loading">
+                <span class="spinner-border spinner-border-sm me-2"></span>
+                Loading live operations...
+            </div>
+
+            <div id="dashboardError" class="alert alert-danger d-none"></div>
+
+            <div id="dashboardContent" class="d-none">
+                <!-- Quick Operations Shortcut Strip -->
+                <div class="dos-quick-strip" aria-label="Quick operations">
+                    <a href="pos.html" class="dos-quick-tile">
+                        <i class="bi bi-receipt"></i>
+                        <div>
+                            <div class="fw-bold small">POS Billing</div>
+                            <div class="text-secondary" style="font-size:11px">Takeaway &amp; settle</div>
+                        </div>
+                    </a>
+                    <a href="waiter.html" class="dos-quick-tile">
+                        <i class="bi bi-tablet"></i>
+                        <div>
+                            <div class="fw-bold small">Waiter Pad</div>
+                            <div class="text-secondary" style="font-size:11px">Table orders</div>
+                        </div>
+                    </a>
+                    <a href="kitchen.html" class="dos-quick-tile">
+                        <i class="bi bi-fire"></i>
+                        <div>
+                            <div class="fw-bold small">Kitchen Display</div>
+                            <div class="text-secondary" style="font-size:11px" id="quickKitchenSub">Live KOTs</div>
+                        </div>
+                    </a>
+                    <a href="tables.html" class="dos-quick-tile">
+                        <i class="bi bi-grid-3x3"></i>
+                        <div>
+                            <div class="fw-bold small">Floor &amp; Tables</div>
+                            <div class="text-secondary" style="font-size:11px" id="quickTableSub">Manage floor</div>
+                        </div>
+                    </a>
+                    <a href="qr-management.html" class="dos-quick-tile">
+                        <i class="bi bi-qr-code"></i>
+                        <div>
+                            <div class="fw-bold small">QR Ordering</div>
+                            <div class="text-secondary" style="font-size:11px">Table QR codes</div>
+                        </div>
+                    </a>
+                    <a href="reports.html" class="dos-quick-tile">
+                        <i class="bi bi-bar-chart"></i>
+                        <div>
+                            <div class="fw-bold small">Sales Reports</div>
+                            <div class="text-secondary" style="font-size:11px">Revenue &amp; CSV</div>
+                        </div>
+                    </a>
+                </div>
+
+                <!-- Actionable KPI Row -->
+                <div class="dos-stat-grid">
+                    <a href="reports.html" class="dos-card dos-stat is-sales dos-stat-link">
+                        <div class="dos-stat-head">
+                            <div class="dos-stat-label">Today's Sales</div>
+                            <div class="dos-stat-icon is-sales"><i class="bi bi-currency-rupee"></i></div>
+                        </div>
+                        <div class="dos-stat-value" id="todaySales">₹0.00</div>
+                        <div class="d-flex justify-content-between align-items-center small text-secondary mt-2">
+                            <span id="avgOrderText">Avg ticket: ₹0</span>
+                            <span class="fw-semibold text-success">Reports →</span>
+                        </div>
+                    </a>
+
+                    <a href="orders.html" class="dos-card dos-stat is-orders dos-stat-link">
+                        <div class="dos-stat-head">
+                            <div class="dos-stat-label">Active Orders</div>
+                            <div class="dos-stat-icon is-orders"><i class="bi bi-hourglass-split"></i></div>
+                        </div>
+                        <div class="dos-stat-value" id="activeOrders">0</div>
+                        <div class="d-flex gap-1 flex-wrap mt-2" id="orderPipelinePills">
+                            <span class="dos-badge dos-badge-warning">0 pending</span>
+                            <span class="dos-badge dos-badge-neutral">0 prep</span>
+                            <span class="dos-badge dos-badge-success">0 ready</span>
+                        </div>
+                    </a>
+
+                    <a href="tables.html" class="dos-card dos-stat is-tables dos-stat-link">
+                        <div class="dos-stat-head">
+                            <div class="dos-stat-label">Table Occupancy</div>
+                            <div class="dos-stat-icon is-tables"><i class="bi bi-grid-3x3-gap"></i></div>
+                        </div>
+                        <div class="dos-stat-value"><span id="occupiedTables">0</span> <span
+                                class="fs-6 fw-semibold text-secondary">/ <span id="totalTablesStat">0</span></span>
+                        </div>
+                        <div class="mt-2">
+                            <div class="dos-progress-track mb-1">
+                                <div class="dos-progress-fill" id="occupancyProgressBar" style="width:0%"></div>
+                            </div>
+                            <div class="d-flex justify-content-between small text-secondary">
+                                <span><strong class="text-success" id="availableTables">0</strong> free</span>
+                                <span><strong class="text-warning" id="reservedTables">0</strong> reserved</span>
+                            </div>
+                        </div>
+                    </a>
+
+                    <div class="dos-card dos-stat is-stock">
+                        <div class="dos-stat-head">
+                            <div class="dos-stat-label">Today's Orders &amp; Health</div>
+                            <div class="dos-stat-icon is-stock"><i class="bi bi-activity"></i></div>
+                        </div>
+                        <div class="dos-stat-value"><span id="todayOrders">0</span> <span
+                                class="fs-6 fw-semibold text-secondary">· <span id="completedOrders">0</span>
+                                done</span></div>
+                        <div class="d-flex justify-content-between align-items-center small mt-2 gap-2 flex-wrap">
+                            <a href="menu.html" class="text-secondary text-decoration-none"><strong
+                                    id="availableMenuItems">0</strong>/<span id="totalMenuItems">0</span> dishes
+                                live</a>
+                            <a href="inventory.html" class="dos-badge dos-badge-neutral text-decoration-none"
+                                id="lowStockBadgeLink"><span id="lowStockCount">0</span> low stock</a>
                         </div>
                     </div>
                 </div>
 
-                <div class="col-12 col-lg-4">
-                    <div class="dos-panel h-100">
-                        <h2 class="h6 fw-bold mb-3">Table Overview</h2>
-                        <div class="row text-center g-2 pt-2">
-                            <div class="col-4">
-                                <div class="fs-3 fw-bold text-success" id="availableTables">0</div>
-                                <div class="small text-secondary">Available</div>
+                <!-- Live Floor + Pending Alerts -->
+                <div class="row g-3 mb-4">
+                    <div class="col-12 col-xl-7">
+                        <div class="dos-panel h-100">
+                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                                <div>
+                                    <div class="dos-page-kicker mb-0">Live Floor Control</div>
+                                    <h2 class="h6 fw-bold mb-0">Tables &amp; Active Bills</h2>
+                                </div>
+                                <div class="d-flex gap-1 flex-wrap" id="dashFloorFilters">
+                                    <button type="button" class="dos-btn dos-btn-primary"
+                                        style="min-height:30px;padding:3px 10px;font-size:12px"
+                                        data-floor-filter="all">All</button>
+                                    <button type="button" class="dos-btn"
+                                        style="min-height:30px;padding:3px 10px;font-size:12px"
+                                        data-floor-filter="occupied">Occupied</button>
+                                    <button type="button" class="dos-btn"
+                                        style="min-height:30px;padding:3px 10px;font-size:12px"
+                                        data-floor-filter="available">Free</button>
+                                    <button type="button" class="dos-btn"
+                                        style="min-height:30px;padding:3px 10px;font-size:12px"
+                                        data-floor-filter="reserved">Reserved</button>
+                                </div>
                             </div>
-                            <div class="col-4">
-                                <div class="fs-3 fw-bold text-danger" id="occupiedTables">0</div>
-                                <div class="small text-secondary">Occupied</div>
+                            <div class="dos-mini-floor" id="dashFloorGrid">
+                                <div class="text-secondary small">Loading floor status...</div>
                             </div>
-                            <div class="col-4">
-                                <div class="fs-3 fw-bold text-warning" id="reservedTables">0</div>
-                                <div class="small text-secondary">Reserved</div>
+                        </div>
+                    </div>
+
+                    <div class="col-12 col-xl-5">
+                        <div class="dos-panel h-100">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <div>
+                                    <div class="dos-page-kicker mb-0">Action Center</div>
+                                    <h2 class="h6 fw-bold mb-0">Service &amp; Bill Requests (<span
+                                            id="unreadNotifCount">0</span>)</h2>
+                                </div>
+                                <button type="button" class="dos-btn"
+                                    style="min-height:30px;padding:3px 10px;font-size:12px" id="dashMarkAllReadBtn">
+                                    Clear All
+                                </button>
+                            </div>
+                            <div class="dos-alert-feed" id="dashAlertFeed">
+                                <div class="text-secondary small py-4 text-center">No pending alerts right now.</div>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <div class="col-12 col-lg-4">
-                    <div class="dos-panel h-100">
-                        <h2 class="h6 fw-bold mb-3">Inventory & Alerts</h2>
-                        <div class="d-flex justify-content-between align-items-center mb-3">
-                            <div>
-                                <div class="text-secondary small">Low-Stock Ingredients</div>
-                                <div class="fs-3 fw-bold" id="lowStockCount">0</div>
+                <!-- Live Orders Queue -->
+                <div class="dos-panel">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                        <div>
+                            <div class="dos-page-kicker mb-0">Order Feed</div>
+                            <h2 class="h6 fw-bold mb-0">Live &amp; Recent Orders</h2>
+                        </div>
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <div class="d-flex gap-1" id="dashOrderTabs">
+                                <button type="button" class="dos-btn dos-btn-primary"
+                                    style="min-height:30px;padding:3px 10px;font-size:12px"
+                                    data-otab="active">Active</button>
+                                <button type="button" class="dos-btn"
+                                    style="min-height:30px;padding:3px 10px;font-size:12px"
+                                    data-otab="ready">Ready</button>
+                                <button type="button" class="dos-btn"
+                                    style="min-height:30px;padding:3px 10px;font-size:12px" data-otab="all">Recent
+                                    All</button>
                             </div>
-                            <a href="inventory.html" class="dos-btn">View stock</a>
+                            <a href="orders.html" class="dos-btn"
+                                style="min-height:30px;padding:3px 10px;font-size:12px">Open Orders Page →</a>
                         </div>
-                        <div class="d-flex justify-content-between pt-2 border-top">
-                            <span class="text-secondary small">Unread notifications</span>
-                            <strong id="unreadNotifCount">0</strong>
-                        </div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="dos-table">
+                            <thead>
+                                <tr>
+                                    <th>Order</th>
+                                    <th>Table / Type</th>
+                                    <th>Guest</th>
+                                    <th>Status</th>
+                                    <th class="text-end">Amount</th>
+                                    <th class="text-end">Quick Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="recentOrders"></tbody>
+                        </table>
                     </div>
                 </div>
             </div>
+        </main>
+    </div>
 
-            <div class="dos-panel">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h2 class="h6 fw-bold mb-0">Recent Orders</h2>
-                    <a href="orders.html" class="dos-btn">All orders</a>
+    <!-- Quick Table Action Modal -->
+    <div class="dos-modal-backdrop" id="dashTableModal" role="dialog" aria-modal="true"
+        aria-labelledby="dashTableModalTitle">
+        <div class="dos-modal" style="max-width:460px">
+            <div class="dos-modal-header">
+                <div>
+                    <div class="dos-page-kicker mb-0">Floor Quick Action</div>
+                    <h2 class="h6 mb-0" id="dashTableModalTitle">Table</h2>
                 </div>
-                <div class="table-responsive">
-                    <table class="dos-table">
-                        <thead>
-                            <tr>
-                                <th>Order</th>
-                                <th>Customer</th>
-                                <th>Type</th>
-                                <th>Status</th>
-                                <th class="text-end">Amount</th>
-                            </tr>
-                        </thead>
-                        <tbody id="recentOrders"></tbody>
-                    </table>
-                </div>
+                <button type="button" class="btn-close" id="dashTableModalClose" aria-label="Close"></button>
             </div>
+            <div class="dos-modal-body" id="dashTableModalBody"></div>
         </div>
-    </main>
-</div>
+    </div>
 
-<script src="assets/js/components/diningos-ui.js"></script>
-<script src="assets/js/components/diningos-layout.js"></script>
-<script src="assets/js/services/api/api-client.js"></script>
-<script src="assets/js/services/repositories/real-repositories.js"></script>
-<script src="assets/js/services/repositories/repository-provider.js"></script>
-<script src="assets/js/dashboard.js"></script>
+    <script src="assets/js/components/diningos-ui.js"></script>
+    <script src="assets/js/components/diningos-layout.js"></script>
+    <script src="assets/js/services/api/api-client.js"></script>
+    <script src="assets/js/services/repositories/real-repositories.js"></script>
+    <script src="assets/js/services/repositories/repository-provider.js"></script>
+    <script src="assets/js/dashboard.js"></script>
 </body>
+
 </html>

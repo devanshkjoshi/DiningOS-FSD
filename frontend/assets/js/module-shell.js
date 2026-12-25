@@ -3,7 +3,7 @@
 
     const PAGE_ACCESS = {
         "kitchen.html": { roles: ["restaurant_admin", "kitchen_staff"], perm: "kitchen.manage" },
-        "tables.html": { roles: ["restaurant_admin", "cashier"], perm: "tables.manage" },
+        "tables.html": { roles: ["restaurant_admin", "cashier", "waiter"], perm: "tables.manage" },
         "qr-management.html": { roles: ["restaurant_admin"], perm: "tables.manage" },
         "menu.html": { roles: ["restaurant_admin"], perm: "menu.manage" },
         "categories.html": { roles: ["restaurant_admin"], perm: "menu.manage" },
@@ -115,6 +115,7 @@
             if (auth.user.role !== "kitchen_staff") loadCurrency();
             loadBranches(auth.user.branchId);
             loadNotifications();
+            window.DiningOSUI.startWaiterCallListener({ user: auth.user });
             return auth.user;
         } catch (error) {
             if (error.status === 401) {
@@ -186,9 +187,23 @@
                         <div class="py-2 border-bottom ${n.isRead ? "opacity-75" : ""}">
                             <div class="fw-semibold">${escapeHTML(n.title)}</div>
                             <div class="text-secondary">${escapeHTML(n.message)}</div>
-                            ${!n.isRead ? `<button type="button" class="btn btn-link btn-sm p-0 mt-1" data-read-notif="${n.id}">Mark read</button>` : ""}
+                            <div class="d-flex gap-2 mt-1">
+                                ${n.type === "bill_payment_request" ? `<button type="button" class="btn btn-link btn-sm p-0 text-primary" data-print-notif="${n.id}"><i class="bi bi-printer"></i> Print Bill</button>` : ""}
+                                ${!n.isRead ? `<button type="button" class="btn btn-link btn-sm p-0" data-read-notif="${n.id}">Mark read</button>` : ""}
+                            </div>
                         </div>`).join("")
                     : '<div class="py-3 text-center text-secondary">No notifications.</div>';
+                list.querySelectorAll("[data-print-notif]").forEach(b =>
+                    b.addEventListener("click", async () => {
+                        const match = items.find(x => String(x.id) === String(b.dataset.printNotif));
+                        if (match) {
+                            await window.DiningOSUI.printBillForNotification(match);
+                            if (!match.isRead) {
+                                await window.DiningOSRepositories.notifications.markRead(match.id).catch(() => {});
+                                refresh();
+                            }
+                        }
+                    }));
                 list.querySelectorAll("[data-read-notif]").forEach(b =>
                     b.addEventListener("click", async () => {
                         await window.DiningOSRepositories.notifications.markRead(b.dataset.readNotif);
@@ -206,6 +221,7 @@
             refresh();
         });
         refresh();
+        window.setInterval(refresh, 15000);
     }
 
     function toast(message, type = "neutral") {

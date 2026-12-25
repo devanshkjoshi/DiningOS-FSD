@@ -105,6 +105,7 @@
     function render() {
         stopOrdersPolling();
         if (!customerSession) {
+            document.body.classList.remove("qr-has-floating-cart");
             renderWelcome();
             return;
         }
@@ -139,37 +140,84 @@
                     <span class="dos-badge dos-badge-success">Welcome</span>
                 </header>
                 <section class="dos-panel qr-welcome-card">
-                    <div class="qr-welcome-icon"><i class="bi bi-person-check"></i></div>
-                    <div class="dos-page-kicker">Before you order</div>
-                    <h2 class="h4 fw-bold">Welcome to ${escapeHTML(restaurant.name)}</h2>
-                    <p class="text-secondary">Enter your name and mobile number to track your orders during this visit.</p>
-                    ${context.table ? `<div class="qr-table-context"><i class="bi bi-geo-alt"></i><span>Ordering for <strong>${escapeHTML(context.table.tableNumber)}</strong></span></div>` : ""}
+                    <div class="qr-welcome-card-head">
+                        <div class="qr-welcome-icon"><i class="bi bi-cup-hot"></i></div>
+                        <div class="dos-page-kicker">Welcome</div>
+                        <h2 class="h4 fw-bold mb-1">${escapeHTML(restaurant.name)}</h2>
+                        <p class="text-secondary text-center mb-3">How can we help you today?</p>
+                        ${context.table ? `<div class="qr-table-context"><i class="bi bi-geo-alt-fill"></i><span>Table <strong>${escapeHTML(context.table.tableNumber)}</strong></span></div>` : ""}
+                    </div>
                     ${welcomeNotices.join("")}
-                    <form id="qrWelcomeForm" novalidate>
-                        ${customerFieldsMarkup("", "", "welcome")}
-                        <button type="submit" class="dos-btn dos-btn-primary w-100 mt-2" id="qrWelcomeSubmit">
-                            Continue to Menu<i class="bi bi-arrow-right"></i>
+
+                    <div id="qrWelcomeActionsStep" class="qr-welcome-actions">
+                        <button type="button" class="qr-welcome-action-btn is-primary" id="qrStartMenuOrderBtn">
+                            <span class="qr-welcome-action-icon"><i class="bi bi-book-half"></i></span>
+                            <span class="qr-welcome-action-copy">
+                                <strong>View Menu &amp; Order</strong>
+                                <small>${context.table ? `Order straight to Table ${escapeHTML(context.table.tableNumber)}` : "Browse dishes & place an order"}</small>
+                            </span>
+                            <i class="bi bi-chevron-right"></i>
                         </button>
-                    </form>
-                    <div id="qrOtpPanel" class="mt-4 d-none border-top pt-3">
-                        <div class="dos-page-kicker">Mobile verification</div>
-                        <h3 class="h6 fw-bold mb-1">Enter 6-digit verification code</h3>
-                        <p class="small text-secondary mb-2" id="qrOtpHint"></p>
-                        <div id="qrDevOtpNotice" class="alert alert-warning py-2 px-3 small d-none" role="status"></div>
-                        <form id="qrOtpForm" novalidate>
-                            <div class="mb-3">
-                                <label class="dos-label" for="qrOtpCode">Verification code</label>
-                                <input id="qrOtpCode" name="otp" class="dos-field" inputmode="numeric" maxlength="6" autocomplete="one-time-code" required placeholder="6-digit OTP">
-                            </div>
-                            <div class="d-flex gap-2">
-                                <button type="button" class="dos-btn" id="qrOtpBack">Back</button>
-                                <button type="submit" class="dos-btn dos-btn-primary flex-grow-1" id="qrOtpSubmit">Verify &amp; Continue</button>
-                            </div>
+                        <button type="button" class="qr-welcome-action-btn is-waiter" id="qrCallWaiterWelcome">
+                            <span class="qr-welcome-action-icon"><i class="bi bi-bell-fill"></i></span>
+                            <span class="qr-welcome-action-copy">
+                                <strong>Call Waiter</strong>
+                                <small>Ring a waiter to your table</small>
+                            </span>
+                            <i class="bi bi-chevron-right text-secondary"></i>
+                        </button>
+                        <button type="button" class="qr-welcome-action-btn is-water" id="qrRequestWaterWelcome">
+                            <span class="qr-welcome-action-icon"><i class="bi bi-droplet-fill"></i></span>
+                            <span class="qr-welcome-action-copy">
+                                <strong>Request Water</strong>
+                                <small>Ask waiter for drinking water</small>
+                            </span>
+                            <i class="bi bi-chevron-right text-secondary"></i>
+                        </button>
+                    </div>
+
+                    <div id="qrWelcomeFormStep" class="d-none">
+                        <button type="button" class="dos-btn mb-3" id="qrWelcomeBackBtn" style="min-height:34px;padding:5px 11px;font-size:12px">
+                            <i class="bi bi-arrow-left"></i> Back
+                        </button>
+                        <form id="qrWelcomeForm" novalidate>
+                            ${customerFieldsMarkup("", "", "welcome")}
+                            <button type="submit" class="dos-btn dos-btn-primary w-100 mt-1" id="qrWelcomeSubmit">
+                                Continue to Menu <i class="bi bi-arrow-right"></i>
+                            </button>
                         </form>
+                        <div id="qrOtpPanel" class="mt-4 d-none border-top pt-3">
+                            <div class="dos-page-kicker">Mobile verification</div>
+                            <h3 class="h6 fw-bold mb-1">Enter 6-digit verification code</h3>
+                            <p class="small text-secondary mb-2" id="qrOtpHint"></p>
+                            <div id="qrDevOtpNotice" class="alert alert-warning py-2 px-3 small d-none" role="status"></div>
+                            <form id="qrOtpForm" novalidate>
+                                <div class="mb-3">
+                                    <label class="dos-label" for="qrOtpCode">Verification code</label>
+                                    <input id="qrOtpCode" name="otp" class="dos-field" inputmode="numeric" maxlength="6" autocomplete="one-time-code" required placeholder="6-digit OTP">
+                                </div>
+                                <div class="d-flex gap-2">
+                                    <button type="button" class="dos-btn" id="qrOtpBack">Back</button>
+                                    <button type="submit" class="dos-btn dos-btn-primary flex-grow-1" id="qrOtpSubmit">Verify &amp; Continue</button>
+                                </div>
+                            </form>
+                        </div>
                     </div>
                     <div class="qr-privacy-note"><i class="bi bi-shield-check"></i><span>Your visit session uses a secure cookie and only shares your order details with ${escapeHTML(restaurant.name)}.</span></div>
                 </section>
             </div>`;
+        document.getElementById("qrStartMenuOrderBtn")?.addEventListener("click", () => {
+            document.getElementById("qrWelcomeActionsStep")?.classList.add("d-none");
+            document.getElementById("qrWelcomeFormStep")?.classList.remove("d-none");
+            document.getElementById("welcomeCustomerName")?.focus();
+        });
+        document.getElementById("qrWelcomeBackBtn")?.addEventListener("click", () => {
+            pendingOtp = null;
+            document.getElementById("qrOtpPanel")?.classList.add("d-none");
+            document.getElementById("qrWelcomeForm")?.classList.remove("d-none");
+            document.getElementById("qrWelcomeFormStep")?.classList.add("d-none");
+            document.getElementById("qrWelcomeActionsStep")?.classList.remove("d-none");
+        });
         bindCustomerForm("qrWelcomeForm", "welcome", async customer => {
             await beginCustomerSession(customer, "qrWelcomeSubmit", true);
         });
@@ -179,6 +227,42 @@
             document.getElementById("qrWelcomeForm")?.classList.remove("d-none");
         });
         document.getElementById("qrOtpForm")?.addEventListener("submit", submitOtpVerification);
+        document.getElementById("qrCallWaiterWelcome")?.addEventListener("click", event => triggerGuestRequest(event.currentTarget, "waiter"));
+        document.getElementById("qrRequestWaterWelcome")?.addEventListener("click", event => triggerGuestRequest(event.currentTarget, "water"));
+    }
+
+    async function triggerGuestRequest(button, requestType = "waiter") {
+        if (!token) return;
+        const isWater = requestType === "water";
+        const origHtml = button ? button.innerHTML : "";
+        if (button) {
+            button.disabled = true;
+            button.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span>${isWater ? "Sending..." : "Calling..."}`;
+        }
+        try {
+            const res = await publicQr.callWaiter({
+                token,
+                requestType,
+                customerName: customerSession?.name || ""
+            });
+            window.DiningOSUI.toast(
+                res.message || (isWater ? "Water request sent!" : "Waiter has been notified!"),
+                "success"
+            );
+            if (button) {
+                button.innerHTML = `<i class="bi bi-check2-circle text-success"></i> ${isWater ? "Water Requested" : "Waiter Called"}`;
+                window.setTimeout(() => {
+                    button.disabled = false;
+                    button.innerHTML = origHtml;
+                }, 15000);
+            }
+        } catch (err) {
+            window.DiningOSUI.toast(err.message || (isWater ? "Unable to request water." : "Unable to call waiter."), "danger");
+            if (button) {
+                button.disabled = false;
+                button.innerHTML = origHtml;
+            }
+        }
     }
 
     async function beginCustomerSession(customer, buttonId, fromWelcome) {
@@ -193,12 +277,16 @@
             if (res.otpRequired) {
                 pendingOtp = { challengeId: res.challengeId, customer };
                 if (fromWelcome) {
+                    document.getElementById("qrWelcomeActionsStep")?.classList.add("d-none");
+                    document.getElementById("qrWelcomeFormStep")?.classList.remove("d-none");
                     document.getElementById("qrWelcomeForm")?.classList.add("d-none");
                     document.getElementById("qrOtpPanel")?.classList.remove("d-none");
                 } else {
                     document.getElementById("qrCustomerModal")?.classList.remove("is-open");
                     customerSession = null;
                     renderWelcome();
+                    document.getElementById("qrWelcomeActionsStep")?.classList.add("d-none");
+                    document.getElementById("qrWelcomeFormStep")?.classList.remove("d-none");
                     document.getElementById("qrWelcomeForm")?.classList.add("d-none");
                     document.getElementById("qrOtpPanel")?.classList.remove("d-none");
                 }
@@ -350,11 +438,22 @@
                     </div>
                     <div class="qr-header-actions">
                         <button type="button" class="dos-btn ${currentView === "orders" ? "" : "dos-btn-primary"}" id="qrOrdersToggle">
-                            <i class="bi bi-receipt"></i>My Orders <span class="qr-order-count">${orders.length}</span>
+                            <i class="bi bi-receipt"></i><span>My Orders</span> <span class="qr-order-count">${orders.length}</span>
                         </button>
-                        <button type="button" class="dos-btn" id="qrEditCustomer"><i class="bi bi-pencil"></i><span class="d-none d-sm-inline">Edit details</span><span class="d-sm-none">Edit</span></button>
+                        <button type="button" class="dos-btn" id="qrEditCustomer" aria-label="Edit details" title="Edit details"><i class="bi bi-person-gear"></i><span class="d-none d-sm-inline">Profile</span></button>
                     </div>
                 </header>
+                <div class="qr-service-dock" aria-label="Table quick service">
+                    <button type="button" class="qr-service-pill is-waiter" id="qrCallWaiterBtn">
+                        <i class="bi bi-bell-fill"></i><span>Call Waiter</span>
+                    </button>
+                    <button type="button" class="qr-service-pill is-water" id="qrRequestWaterBtn">
+                        <i class="bi bi-droplet-fill"></i><span>Request Water</span>
+                    </button>
+                    ${orders.some(o => o.status !== "cancelled") ? `<button type="button" class="qr-service-pill is-bill" id="qrRequestBillBtn">
+                        <i class="bi bi-receipt-cutoff"></i><span>Request Bill</span>
+                    </button>` : ""}
+                </div>
                 <main id="qrCustomerView"></main>
                 <div class="dos-modal-backdrop" id="qrCustomerModal" role="dialog" aria-modal="true" aria-labelledby="qrCustomerModalTitle">
                     <div class="dos-modal">
@@ -396,6 +495,15 @@
                         </div><div class="dos-modal-footer"><button class="dos-btn" type="button" data-close-modal>Back to menu</button><button class="dos-btn dos-btn-primary" type="submit" id="qrPlaceOrderBtn">Place Order</button></div></form>
                     </div>
                 </div>
+                <div class="dos-modal-backdrop" id="qrBillModal" role="dialog" aria-modal="true" aria-labelledby="qrBillTitle">
+                    <div class="dos-modal">
+                        <div class="dos-modal-header">
+                            <h2 class="h6 mb-0" id="qrBillTitle">Invoice &amp; Payment</h2>
+                            <button class="btn-close" type="button" data-close-modal aria-label="Close"></button>
+                        </div>
+                        <div class="dos-modal-body" id="qrBillModalBody"></div>
+                    </div>
+                </div>
             </div>`;
 
         if (currentView === "orders") {
@@ -414,7 +522,9 @@
     function renderMenuView() {
         const target = document.getElementById("qrCustomerView");
         const { lines, total } = getTotals();
+        const itemCount = lines.reduce((sum, line) => sum + line.quantity, 0);
         const tableLabel = context.table?.tableNumber;
+        document.body.classList.toggle("qr-has-floating-cart", lines.length > 0);
         target.innerHTML = `
             <section class="qr-public-banner">
                 <h2>Good to see you, ${escapeHTML(customerSession.name.split(/\s+/)[0])}.</h2>
@@ -429,10 +539,10 @@
                     <div class="qr-public-categories" id="qrMenuCategories"></div>
                     <div class="qr-public-items" id="qrMenuItems"></div>
                 </section>
-                <aside class="dos-panel qr-public-cart">
+                <aside class="dos-panel qr-public-cart" id="qrPublicCartSection">
                     <div class="d-flex justify-content-between align-items-center mb-3">
                         <div><div class="dos-page-kicker">Your visit</div><h2 class="h6 fw-bold mb-0">Your order</h2></div>
-                        <span class="dos-badge dos-badge-neutral" id="qrCartCount">${lines.reduce((sum, line) => sum + line.quantity, 0)} items</span>
+                        <span class="dos-badge dos-badge-neutral" id="qrCartCount">${itemCount} items</span>
                     </div>
                     <div class="qr-session-summary mb-3">
                         <strong>${escapeHTML(customerSession.name)}</strong>
@@ -442,13 +552,31 @@
                     <div id="qrCartLines"></div>
                     ${lines.length ? `<button type="button" class="dos-btn dos-btn-primary w-100 mt-3" id="qrOpenCheckout">Review order · ${formatMoney(total)}</button>` : ""}
                 </aside>
-            </div>`;
+            </div>
+            ${lines.length ? `
+            <div class="qr-floating-cart" id="qrMobileFloatingCart" role="region" aria-label="Mobile order cart">
+                <button type="button" class="qr-floating-cart-info" id="qrFloatingCartJump">
+                    <span class="qr-floating-cart-icon"><i class="bi bi-bag-check"></i></span>
+                    <span class="qr-floating-cart-meta">
+                        <strong>${itemCount} ${itemCount === 1 ? "item" : "items"} · ${formatMoney(total)}</strong>
+                        <small>Tap to view cart</small>
+                    </span>
+                </button>
+                <button type="button" class="qr-floating-review-btn" id="qrFloatingCartReview">
+                    View Cart <i class="bi bi-arrow-right ms-1"></i>
+                </button>
+            </div>` : ""}`;
+        document.getElementById("qrFloatingCartJump")?.addEventListener("click", () => {
+            document.getElementById("qrPublicCartSection")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+        document.getElementById("qrFloatingCartReview")?.addEventListener("click", openCheckout);
         renderCategories();
         renderItems();
         renderCart();
     }
 
     function renderOrdersView() {
+        document.body.classList.remove("qr-has-floating-cart");
         const target = document.getElementById("qrCustomerView");
         const activeOrders = orders.filter(order => !["completed", "cancelled"].includes(order.status));
         const historyOrders = orders.filter(order => ["completed", "cancelled"].includes(order.status));
@@ -459,9 +587,14 @@
                        <div class="dos-page-kicker mb-0">Dining Session ${escapeHTML(diningSession.sessionNumber)}</div>
                        <div class="small text-secondary">Status: <strong>${escapeHTML(diningSession.status)}</strong>${diningSession.invoiceNumber ? ` · Bill ${escapeHTML(diningSession.invoiceNumber)} (${escapeHTML(diningSession.invoiceStatus || "")})` : ""}</div>
                    </div>
-                   <div class="text-end">
-                       <div class="dos-page-kicker mb-0">Current Table Bill</div>
-                       <strong>${formatMoney(diningSession.billTotal || 0)}</strong>
+                   <div class="d-flex align-items-center gap-3">
+                       <div class="text-end">
+                           <div class="dos-page-kicker mb-0">Current Table Bill</div>
+                           <strong>${formatMoney(diningSession.billTotal || 0)}</strong>
+                       </div>
+                       ${orders.some(o => o.status !== "cancelled")
+                           ? `<button type="button" class="dos-btn dos-btn-primary" id="qrOrdersRequestBillBtn"><i class="bi bi-receipt-cutoff"></i> Request Bill</button>`
+                           : ""}
                    </div>
                </div>`
             : "";
@@ -489,6 +622,7 @@
 
         document.getElementById("qrBrowseMenu")?.addEventListener("click", showMenu);
         document.getElementById("qrBrowseMenuEmpty")?.addEventListener("click", showMenu);
+        document.getElementById("qrOrdersRequestBillBtn")?.addEventListener("click", openRequestBill);
         document.getElementById("qrRefreshOrders")?.addEventListener("click", async () => {
             await refreshOrders();
             renderCustomerApp();
@@ -562,21 +696,74 @@
         }
         target.innerHTML = items.map(item => {
             const imgUrl = resolveImageUrl(item.imagePath);
+            const mods = Array.isArray(item.modifiers) ? item.modifiers : [];
+            const hasMods = mods.length > 0;
+            const simpleSig = JSON.stringify([item.id, [], ""]);
+            const simpleQty = cart.get(simpleSig)?.quantity || 0;
+            let totalItemQty = 0;
+            for (const line of cart.values()) {
+                if (String(line.itemId) === String(item.id)) totalItemQty += Number(line.quantity || 0);
+            }
+            const control = (!hasMods && simpleQty > 0)
+                ? `<div class="qr-inline-stepper">
+                        <button type="button" data-card-step="-1" data-item-id="${escapeHTML(item.id)}" aria-label="Decrease quantity">−</button>
+                        <span>${simpleQty}</span>
+                        <button type="button" data-card-step="1" data-item-id="${escapeHTML(item.id)}" aria-label="Increase quantity">+</button>
+                   </div>`
+                : `<button type="button" class="dos-btn dos-btn-primary" style="min-height:34px;padding:5px 12px;border-radius:9px" data-quick-add="${escapeHTML(item.id)}">
+                        <i class="bi bi-plus-lg"></i>${hasMods && totalItemQty > 0 ? `Add (${totalItemQty})` : "Add"}
+                   </button>`;
             return `
-                <article class="qr-public-item">
-                    <div class="qr-public-item-image">${imgUrl ? `<img src="${escapeHTML(imgUrl)}" alt="${escapeHTML(item.name)}" style="width:100%;height:100%;object-fit:cover;">` : `<i class="bi bi-cup-hot"></i>`}</div>
+                <article class="qr-public-item ${totalItemQty > 0 ? "in-cart" : ""}">
+                    <div class="qr-public-item-image" data-open-item="${escapeHTML(item.id)}">${imgUrl ? `<img src="${escapeHTML(imgUrl)}" alt="${escapeHTML(item.name)}" style="width:100%;height:100%;object-fit:cover;">` : `<i class="bi bi-cup-hot"></i>`}</div>
                     <div class="qr-public-item-copy">
-                        <h3>${escapeHTML(item.name)}</h3>
+                        <h3 data-open-item="${escapeHTML(item.id)}">${escapeHTML(item.name)}</h3>
                         <p>${escapeHTML(item.description || "Prepared fresh by our kitchen.")}</p>
                         <div class="d-flex justify-content-between align-items-center gap-2">
                             <strong>${formatMoney(item.price)}</strong>
-                            <button type="button" class="dos-btn dos-btn-primary" data-item-id="${escapeHTML(item.id)}"><i class="bi bi-plus-lg"></i>Add</button>
+                            ${control}
                         </div>
                     </div>
                 </article>`;
         }).join("");
-        target.querySelectorAll("[data-item-id]").forEach(button => button.addEventListener("click", () =>
-            openItem((context.menuItems || []).find(item => String(item.id) === button.dataset.itemId))));
+        target.querySelectorAll("[data-open-item]").forEach(el => el.addEventListener("click", () =>
+            openItem((context.menuItems || []).find(item => String(item.id) === el.dataset.openItem))));
+        target.querySelectorAll("[data-quick-add]").forEach(btn => btn.addEventListener("click", () => {
+            const item = (context.menuItems || []).find(m => String(m.id) === btn.dataset.quickAdd);
+            if (!item) return;
+            const mods = Array.isArray(item.modifiers) ? item.modifiers : [];
+            if (mods.length > 0) {
+                openItem(item);
+                return;
+            }
+            adjustSimpleCartItem(item, 1);
+            window.DiningOSUI.toast(`${item.name} added.`, "success");
+        }));
+        target.querySelectorAll("[data-card-step]").forEach(btn => btn.addEventListener("click", () => {
+            const item = (context.menuItems || []).find(m => String(m.id) === btn.dataset.itemId);
+            if (!item) return;
+            adjustSimpleCartItem(item, Number(btn.dataset.cardStep));
+        }));
+    }
+
+    function adjustSimpleCartItem(item, delta) {
+        const key = JSON.stringify([item.id, [], ""]);
+        const existing = cart.get(key);
+        if (existing) {
+            existing.quantity += delta;
+            if (existing.quantity <= 0) cart.delete(key);
+        } else if (delta > 0) {
+            cart.set(key, {
+                key,
+                itemId: item.id,
+                name: item.name,
+                unitPrice: Number(item.price),
+                modifiers: [],
+                note: "",
+                quantity: 1
+            });
+        }
+        renderMenuView();
     }
 
     function openItem(item) {
@@ -630,6 +817,9 @@
     }
 
     function bindAppEvents() {
+        document.getElementById("qrRequestWaterBtn")?.addEventListener("click", event => triggerGuestRequest(event.currentTarget, "water"));
+        document.getElementById("qrCallWaiterBtn")?.addEventListener("click", event => triggerGuestRequest(event.currentTarget, "waiter"));
+        document.getElementById("qrRequestBillBtn")?.addEventListener("click", openRequestBill);
         document.getElementById("qrOrdersToggle")?.addEventListener("click", async () => {
             currentView = currentView === "orders" ? "menu" : "orders";
             if (currentView === "orders") await refreshOrders();
@@ -692,6 +882,430 @@
         document.querySelectorAll(".dos-modal-backdrop").forEach(modal => modal.addEventListener("click", event => {
             if (event.target === modal) modal.classList.remove("is-open");
         }));
+    }
+
+    async function openRequestBill() {
+        if (!token || !customerSession) return;
+        const modal = document.getElementById("qrBillModal");
+        const body = document.getElementById("qrBillModalBody");
+        if (!modal || !body) return;
+        body.innerHTML = window.DiningOSUI.loadingMarkup("Connecting to invoice printer...");
+        modal.classList.add("is-open");
+
+        try {
+            const res = await publicQr.requestBill({ token });
+            let bill = res.bill;
+            let activeInvite = res.activeSplitInvite || null;
+            let amountDue = Number(bill.amountDue ?? bill.grandTotal ?? 0);
+            const itemsHtml = (bill.items || []).map(item => `
+                <div class="d-flex justify-content-between gap-2">
+                    <span>${Number(item.quantity)}× ${escapeHTML(item.name)}</span>
+                    <strong>${formatMoney(item.lineTotal)}</strong>
+                </div>`).join("");
+
+            body.innerHTML = `
+                <div class="qr-printer-machine">
+                    <div class="qr-printer-unit" id="qrPrinterUnit">
+                        <div class="qr-printer-top">
+                            <span>THERMAL POS PRINTER</span>
+                            <span class="qr-printer-led" id="qrPrinterStatusText">Printing invoice…</span>
+                        </div>
+                        <div class="qr-printer-slot">
+                            <div class="qr-printer-cutter"></div>
+                        </div>
+                    </div>
+                    <div class="qr-receipt-stage">
+                        <div class="qr-receipt-paper" id="qrReceiptPaper">
+                            <div class="text-center">
+                                <strong style="font-size:14px">${escapeHTML(bill.restaurantName)}</strong>
+                                ${bill.restaurantAddress ? `<div style="font-size:10px;color:#555">${escapeHTML(bill.restaurantAddress)}</div>` : ""}
+                                ${bill.taxNumber ? `<div style="font-size:10px;color:#555">GST/Tax: ${escapeHTML(bill.taxNumber)}</div>` : ""}
+                            </div>
+                            <div class="qr-receipt-divider"></div>
+                            <div class="d-flex justify-content-between" style="font-size:11px">
+                                <span>Bill: ${escapeHTML(bill.billNumber)}</span>
+                                <span>${bill.tableNumber ? `Table ${escapeHTML(bill.tableNumber)}` : "QR Order"}</span>
+                            </div>
+                            <div style="font-size:11px">Guest: ${escapeHTML(bill.customerName)}</div>
+                            <div class="qr-receipt-divider"></div>
+                            <div>${itemsHtml}</div>
+                            <div class="qr-receipt-divider"></div>
+                            <div class="d-flex justify-content-between"><span>Subtotal</span><span>${formatMoney(bill.subtotal)}</span></div>
+                            ${Number(bill.discountAmount || 0) > 0 ? `<div class="d-flex justify-content-between"><span>Discount</span><span>-${formatMoney(bill.discountAmount)}</span></div>` : ""}
+                            ${Number(bill.serviceChargeAmount || 0) > 0 ? `<div class="d-flex justify-content-between"><span>Service Charge</span><span>${formatMoney(bill.serviceChargeAmount)}</span></div>` : ""}
+                            <div class="d-flex justify-content-between"><span>${escapeHTML(bill.taxName || "Tax")}</span><span>${formatMoney(bill.taxAmount)}</span></div>
+                            <div class="qr-receipt-divider"></div>
+                            <div class="d-flex justify-content-between" style="font-size:15px">
+                                <strong>TOTAL DUE</strong>
+                                <strong id="qrReceiptTotalDueVal">${formatMoney(amountDue)}</strong>
+                            </div>
+                            <div class="d-flex justify-content-between text-success ${Number(bill.totalPaid || 0) > 0 ? "" : "d-none"}" id="qrReceiptPaidRow" style="font-size:11px">
+                                <span>Already Paid</span>
+                                <span id="qrReceiptPaidVal">${formatMoney(bill.totalPaid || 0)}</span>
+                            </div>
+                            <div class="text-center mt-2" style="font-size:10px;color:#666">${escapeHTML(bill.receiptFooter || "Thank you for dining with us.")}</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="qr-pay-options mt-3" id="qrPayOptions">
+                    <div id="qrPayControlsWrap" class="${amountDue <= 0 ? "d-none" : ""}">
+                        <div class="p-2 px-3 rounded border bg-light mb-3">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="small fw-bold">Split Bill</span>
+                                <span class="small text-secondary" id="qrSplitShareLabel">Full bill · ${formatMoney(amountDue)}</span>
+                            </div>
+                            <div class="d-flex gap-1 align-items-center flex-wrap">
+                                <button type="button" class="dos-btn dos-btn-primary" style="min-height:30px;padding:4px 10px;font-size:12px" data-split="1">Full (1)</button>
+                                <button type="button" class="dos-btn" style="min-height:30px;padding:4px 10px;font-size:12px" data-split="2">÷ 2</button>
+                                <button type="button" class="dos-btn" style="min-height:30px;padding:4px 10px;font-size:12px" data-split="3">÷ 3</button>
+                                <button type="button" class="dos-btn" style="min-height:30px;padding:4px 10px;font-size:12px" data-split="4">÷ 4</button>
+                                <div class="d-inline-flex align-items-center gap-1 ms-auto">
+                                    <button type="button" class="dos-btn" id="qrSplitDec" style="min-height:30px;min-width:30px;padding:2px">−</button>
+                                    <strong class="small px-1" id="qrSplitCountVal">1</strong>
+                                    <button type="button" class="dos-btn" id="qrSplitInc" style="min-height:30px;min-width:30px;padding:2px">+</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="dos-label mb-2" id="qrPayHeading">Choose payment method (${formatMoney(amountDue)})</div>
+                        <div class="qr-pay-grid">
+                            <button type="button" class="qr-pay-btn is-upi" id="qrPayUpiBtn">
+                                <i class="bi bi-qr-code-scan"></i>
+                                <span id="qrPayUpiLabel">UPI</span>
+                            </button>
+                            <button type="button" class="qr-pay-btn" id="qrPayCardBtn">
+                                <i class="bi bi-credit-card"></i>
+                                <span>Card</span>
+                            </button>
+                            <button type="button" class="qr-pay-btn" id="qrPayCashBtn">
+                                <i class="bi bi-cash-coin"></i>
+                                <span>Cash</span>
+                            </button>
+                        </div>
+                        <button type="button" class="dos-btn w-100 mt-2 d-none" id="qrInviteFriendsBtn">
+                            <i class="bi bi-people-fill text-primary"></i>
+                            <span id="qrInviteFriendsBtnLabel">Invite Friends to Pay Their Share</span>
+                        </button>
+                    </div>
+                    <div id="qrSplitInvitePanel" class="mt-3 p-3 rounded border bg-light d-none"></div>
+                    <div id="qrPayStatusBox" class="${amountDue <= 0 ? "alert alert-success small mt-3 mb-0" : "mt-3 d-none"}">${amountDue <= 0 ? `<i class="bi bi-check-circle-fill me-1"></i><strong>Bill Settled!</strong> Full payment has been stored and ${bill.tableNumber ? `Table ${escapeHTML(bill.tableNumber)}` : "your table"} has been marked free.` : ""}</div>
+                </div>`;
+
+            const printerUnit = document.getElementById("qrPrinterUnit");
+            const statusText = document.getElementById("qrPrinterStatusText");
+            const receiptPaper = document.getElementById("qrReceiptPaper");
+            const payOptions = document.getElementById("qrPayOptions");
+
+            window.setTimeout(() => {
+                printerUnit?.classList.add("is-cutting");
+                if (statusText) statusText.textContent = "Cutting receipt…";
+                receiptPaper?.classList.add("is-cut");
+            }, 1650);
+
+            window.setTimeout(() => {
+                printerUnit?.classList.remove("is-cutting");
+                printerUnit?.classList.add("is-done");
+                if (statusText) statusText.textContent = "Invoice Ready";
+                payOptions?.classList.add("is-visible");
+            }, 2100);
+
+            const statusBox = document.getElementById("qrPayStatusBox");
+            let splitCount = activeInvite && activeInvite.splitCount > 1 ? activeInvite.splitCount : 1;
+
+            function getShareAmount() {
+                if (amountDue <= 0) return 0;
+                if (activeInvite && activeInvite.splitCount === splitCount && activeInvite.paidShares < activeInvite.splitCount) {
+                    return Math.min(amountDue, Number(activeInvite.shareAmount));
+                }
+                return splitCount > 1
+                    ? Math.round((amountDue / splitCount) * 100) / 100
+                    : amountDue;
+            }
+
+            function buildSplitUpiLink() {
+                const share = getShareAmount();
+                if (!bill.upiId || share <= 0) return null;
+                const tn = `${bill.tableNumber ? `DiningOS Table ${bill.tableNumber} ` : "DiningOS "}${bill.billNumber}${splitCount > 1 ? ` (1/${splitCount})` : ""}`;
+                return `upi://pay?pa=${encodeURIComponent(bill.upiId)}&pn=${encodeURIComponent(bill.restaurantName)}&am=${share.toFixed(2)}&cu=${encodeURIComponent(bill.currency || "INR")}&tn=${encodeURIComponent(tn)}`;
+            }
+
+            function buildInviteUrl(inv) {
+                const pageUrl = new URL("qr-menu.html", window.location.href);
+                if (inv.recommendedOrigin && ["localhost", "127.0.0.1"].includes(pageUrl.hostname)) {
+                    try {
+                        const u = new URL(inv.recommendedOrigin);
+                        pageUrl.protocol = u.protocol;
+                        pageUrl.host = u.host;
+                    } catch (ignored) {}
+                }
+                pageUrl.search = "";
+                pageUrl.searchParams.set("split", inv.inviteToken);
+                return pageUrl.toString();
+            }
+
+            function syncBillAmountsAfterPay(totalPaidVal, outstandingVal, settled) {
+                amountDue = Number(outstandingVal ?? 0);
+                const totalPaid = Number(totalPaidVal ?? 0);
+                const dueEl = document.getElementById("qrReceiptTotalDueVal");
+                const paidEl = document.getElementById("qrReceiptPaidVal");
+                const paidRow = document.getElementById("qrReceiptPaidRow");
+                if (dueEl) dueEl.textContent = formatMoney(amountDue);
+                if (paidEl) paidEl.textContent = formatMoney(totalPaid);
+                if (paidRow) paidRow.classList.toggle("d-none", totalPaid <= 0);
+                if (settled || amountDue <= 0) {
+                    document.getElementById("qrPayControlsWrap")?.classList.add("d-none");
+                    if (statusBox) {
+                        statusBox.className = "alert alert-success small mt-3 mb-0";
+                        statusBox.innerHTML = `<i class="bi bi-check-circle-fill me-1"></i><strong>Bill Settled!</strong> Payment has been stored and ${bill.tableNumber ? `Table ${escapeHTML(bill.tableNumber)}` : "the table"} has been marked free.`;
+                    }
+                    refreshOrders().then(() => {
+                        if (currentView === "orders") renderOrdersView();
+                    }).catch(() => {});
+                } else {
+                    updateSplitUi();
+                }
+            }
+
+            function renderHostInvitePanel(curInv) {
+                const panel = document.getElementById("qrSplitInvitePanel");
+                if (!panel || !curInv) return;
+                activeInvite = curInv;
+                const inviteUrl = buildInviteUrl(curInv);
+                let qrSvg = "";
+                if (typeof window.qrcode === "function") {
+                    const qr = window.qrcode(0, "M");
+                    qr.addData(inviteUrl);
+                    qr.make();
+                    qrSvg = qr.createSvgTag({ cellSize: 4, margin: 2 });
+                }
+                const allPaid = curInv.paidShares >= curInv.splitCount || curInv.sessionClosed || amountDue <= 0;
+                panel.classList.remove("d-none");
+                panel.innerHTML = `
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <strong class="small"><i class="bi bi-people-fill me-1"></i>Split Payment Invite</strong>
+                        <span class="dos-badge ${allPaid ? "dos-badge-success" : "dos-badge-warning"}">${curInv.paidShares} / ${curInv.splitCount} paid</span>
+                    </div>
+                    <p class="small text-secondary mb-2">${allPaid
+                        ? `All <strong>${curInv.splitCount}</strong> shares have been stored and this bill is settled.`
+                        : `Let friends scan this QR from your screen or send them the link to pay their <strong>${formatMoney(curInv.shareAmount)}</strong> share on their own phone.`}</p>
+                    ${qrSvg && !allPaid ? `<div class="text-center bg-white p-2 rounded border mb-2" style="width:fit-content;margin:0 auto">${qrSvg}</div>` : ""}
+                    ${allPaid ? "" : `
+                    <div class="d-flex gap-2 flex-wrap mb-2">
+                        <button type="button" class="dos-btn flex-fill" id="qrCopySplitLink"><i class="bi bi-clipboard"></i> Copy Link</button>
+                        <button type="button" class="dos-btn dos-btn-primary flex-fill" id="qrShareSplitLink"><i class="bi bi-share"></i> Share</button>
+                    </div>
+                    <div class="d-flex gap-2 flex-wrap">
+                        <button type="button" class="dos-btn flex-fill" id="qrMarkHostPaid"><i class="bi bi-check2-circle text-success"></i> ${curInv.paidShares > 0 ? `Mark Next Share Paid (${curInv.paidShares}/${curInv.splitCount})` : "Mark My Share Paid"}</button>
+                        <button type="button" class="dos-btn" id="qrRefreshSplitState" title="Refresh paid status"><i class="bi bi-arrow-clockwise"></i></button>
+                    </div>`}`;
+
+                panel.querySelector("#qrCopySplitLink")?.addEventListener("click", async () => {
+                    try {
+                        await navigator.clipboard.writeText(inviteUrl);
+                        window.DiningOSUI.toast("Split pay link copied!", "success");
+                    } catch (ignored) {
+                        window.prompt("Copy split payment link:", inviteUrl);
+                    }
+                });
+                panel.querySelector("#qrShareSplitLink")?.addEventListener("click", async () => {
+                    const text = `Pay your ${formatMoney(curInv.shareAmount)} share for ${curInv.restaurantName}${curInv.tableNumber ? ` (Table ${curInv.tableNumber})` : ""}: ${inviteUrl}`;
+                    if (navigator.share) {
+                        try {
+                            await navigator.share({ title: `Split Bill · ${curInv.restaurantName}`, text, url: inviteUrl });
+                            return;
+                        } catch (ignored) {}
+                    }
+                    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+                });
+                panel.querySelector("#qrMarkHostPaid")?.addEventListener("click", async e => {
+                    const markBtn = e.currentTarget;
+                    markBtn.disabled = true;
+                    try {
+                        const resAct = await publicQr.actOnSplitInvite(curInv.inviteToken, {
+                            action: "mark_paid",
+                            guestName: customerSession?.name || "Host"
+                        });
+                        window.DiningOSUI.toast(resAct.message || "Share payment stored!", "success");
+                        renderHostInvitePanel(resAct.invite);
+                        if (resAct.payment) {
+                            syncBillAmountsAfterPay(
+                                resAct.payment.totalPaid,
+                                resAct.payment.outstandingAmount,
+                                resAct.sessionClosed || resAct.tableReleased
+                            );
+                        } else if (resAct.sessionClosed) {
+                            syncBillAmountsAfterPay(bill.grandTotal, 0, true);
+                        }
+                    } catch (err) {
+                        window.DiningOSUI.toast(err.message || "Could not store share payment.", "danger");
+                        markBtn.disabled = false;
+                    }
+                });
+                panel.querySelector("#qrRefreshSplitState")?.addEventListener("click", async () => {
+                    const refreshed = await publicQr.getSplitInvite(curInv.inviteToken);
+                    renderHostInvitePanel(refreshed.invite);
+                    if (refreshed.invite.sessionClosed || refreshed.invite.paidShares >= refreshed.invite.splitCount) {
+                        syncBillAmountsAfterPay(bill.grandTotal, 0, true);
+                    }
+                });
+            }
+
+            async function ensureSplitInvite() {
+                if (activeInvite && (activeInvite.paidShares > 0 || activeInvite.splitCount === splitCount)) {
+                    return activeInvite;
+                }
+                const invRes = await publicQr.createSplitInvite({ token, splitCount });
+                activeInvite = invRes.invite;
+                return activeInvite;
+            }
+
+            function updateSplitUi() {
+                const share = getShareAmount();
+                const hasLockedSplit = Boolean(activeInvite && activeInvite.paidShares > 0 && activeInvite.paidShares < activeInvite.splitCount);
+                const countEl = document.getElementById("qrSplitCountVal");
+                const shareLabel = document.getElementById("qrSplitShareLabel");
+                const payHeading = document.getElementById("qrPayHeading");
+                const upiLabel = document.getElementById("qrPayUpiLabel");
+                if (countEl) countEl.textContent = String(splitCount);
+                if (shareLabel) {
+                    shareLabel.textContent = splitCount > 1
+                        ? `${activeInvite ? `${activeInvite.paidShares}/${splitCount} paid · ` : ""}Share: ${formatMoney(share)}`
+                        : `Full bill · ${formatMoney(amountDue)}`;
+                }
+                if (payHeading) {
+                    payHeading.textContent = splitCount > 1
+                        ? `Pay your share (${formatMoney(share)})`
+                        : `Choose payment method (${formatMoney(amountDue)})`;
+                }
+                if (upiLabel) {
+                    upiLabel.textContent = splitCount > 1 ? `Pay My Share · ${formatMoney(share)}` : "UPI";
+                }
+                const inviteBtn = document.getElementById("qrInviteFriendsBtn");
+                const inviteLbl = document.getElementById("qrInviteFriendsBtnLabel");
+                if (inviteBtn) inviteBtn.classList.toggle("d-none", splitCount <= 1 || amountDue <= 0);
+                if (inviteLbl && splitCount > 1) {
+                    inviteLbl.textContent = activeInvite
+                        ? `View Split Invite & QR (${activeInvite.paidShares}/${splitCount} paid)`
+                        : `Invite ${splitCount - 1} Friend${splitCount - 1 === 1 ? "" : "s"} to Pay (${formatMoney(share)} each)`;
+                }
+                if (!hasLockedSplit && (!activeInvite || activeInvite.splitCount !== splitCount)) {
+                    document.getElementById("qrSplitInvitePanel")?.classList.add("d-none");
+                }
+                payOptions?.querySelectorAll("[data-split]").forEach(btn => {
+                    const active = Number(btn.dataset.split) === splitCount;
+                    btn.classList.toggle("dos-btn-primary", active);
+                    btn.disabled = hasLockedSplit && !active;
+                });
+                const decBtn = document.getElementById("qrSplitDec");
+                const incBtn = document.getElementById("qrSplitInc");
+                if (decBtn) decBtn.disabled = hasLockedSplit;
+                if (incBtn) incBtn.disabled = hasLockedSplit;
+            }
+
+            payOptions?.querySelectorAll("[data-split]").forEach(btn => {
+                btn.addEventListener("click", () => {
+                    splitCount = Number(btn.dataset.split);
+                    updateSplitUi();
+                });
+            });
+            document.getElementById("qrSplitDec")?.addEventListener("click", () => {
+                if (splitCount > 1) { splitCount -= 1; updateSplitUi(); }
+            });
+            document.getElementById("qrSplitInc")?.addEventListener("click", () => {
+                if (splitCount < 20) { splitCount += 1; updateSplitUi(); }
+            });
+            updateSplitUi();
+            if (activeInvite) {
+                renderHostInvitePanel(activeInvite);
+            }
+
+            document.getElementById("qrPayUpiBtn")?.addEventListener("click", () => {
+                const share = getShareAmount();
+                if (share <= 0) {
+                    statusBox.className = "alert alert-success small mt-3 mb-0";
+                    statusBox.textContent = "This bill is already settled.";
+                    return;
+                }
+                const upiUrl = buildSplitUpiLink();
+                if (!upiUrl) {
+                    statusBox.className = "alert alert-warning small mt-3 mb-0";
+                    statusBox.textContent = "Restaurant UPI ID is not configured yet in Settings. Please pay using Card or Cash.";
+                    return;
+                }
+                statusBox.className = "alert alert-info small mt-3 mb-0";
+                statusBox.innerHTML = `
+                    <div>Opening UPI app for <strong>${formatMoney(share)}</strong>${splitCount > 1 ? ` (1/${splitCount} split)` : ""} (${escapeHTML(bill.upiId)})… <a href="${escapeHTML(upiUrl)}" class="fw-bold ms-1">Tap here if not opened</a></div>
+                    <button type="button" class="dos-btn dos-btn-primary w-100 mt-2" id="qrConfirmUpiPaidBtn">
+                        <i class="bi bi-check2-circle"></i> ${splitCount > 1 ? `I've Paid My Share (${formatMoney(share)})` : `I've Completed UPI Payment (${formatMoney(share)})`}
+                    </button>`;
+                document.getElementById("qrConfirmUpiPaidBtn")?.addEventListener("click", async e => {
+                    const confirmBtn = e.currentTarget;
+                    confirmBtn.disabled = true;
+                    try {
+                        if (splitCount > 1) {
+                            const inv = await ensureSplitInvite();
+                            const resAct = await publicQr.actOnSplitInvite(inv.inviteToken, {
+                                action: "mark_paid",
+                                guestName: customerSession?.name || "Host"
+                            });
+                            window.DiningOSUI.toast(resAct.message || "Share payment stored!", "success");
+                            renderHostInvitePanel(resAct.invite);
+                            if (resAct.payment) {
+                                syncBillAmountsAfterPay(
+                                    resAct.payment.totalPaid,
+                                    resAct.payment.outstandingAmount,
+                                    resAct.sessionClosed || resAct.tableReleased
+                                );
+                            }
+                        } else {
+                            const paidRes = await publicQr.requestBill({ token, paymentMethod: "upi", confirmPaid: true });
+                            window.DiningOSUI.toast(paidRes.message || "Payment stored!", "success");
+                            syncBillAmountsAfterPay(
+                                paidRes.payment?.totalPaid ?? bill.grandTotal,
+                                paidRes.payment?.outstandingAmount ?? 0,
+                                paidRes.sessionClosed || paidRes.tableReleased
+                            );
+                        }
+                    } catch (err) {
+                        window.DiningOSUI.toast(err.message || "Could not confirm UPI payment.", "danger");
+                        confirmBtn.disabled = false;
+                    }
+                });
+                window.location.href = upiUrl;
+            });
+
+            async function notifyAdminPayment(methodName, btn) {
+                if (btn) btn.disabled = true;
+                try {
+                    const notifyRes = await publicQr.requestBill({ token, paymentMethod: methodName, splitCount });
+                    statusBox.className = "alert alert-success small mt-3 mb-0";
+                    statusBox.textContent = notifyRes.message || `Admin notified for ${methodName.toUpperCase()} payment.`;
+                    window.DiningOSUI.toast(statusBox.textContent, "success");
+                } catch (err) {
+                    statusBox.className = "alert alert-danger small mt-3 mb-0";
+                    statusBox.textContent = err.message || "Unable to notify admin.";
+                    if (btn) btn.disabled = false;
+                }
+            }
+
+            document.getElementById("qrPayCardBtn")?.addEventListener("click", e => notifyAdminPayment("card", e.currentTarget));
+            document.getElementById("qrPayCashBtn")?.addEventListener("click", e => notifyAdminPayment("cash", e.currentTarget));
+
+            document.getElementById("qrInviteFriendsBtn")?.addEventListener("click", async e => {
+                const btn = e.currentTarget;
+                btn.disabled = true;
+                try {
+                    const inv = await ensureSplitInvite();
+                    renderHostInvitePanel(inv);
+                    updateSplitUi();
+                } catch (err) {
+                    window.DiningOSUI.toast(err.message || "Could not create split invite.", "danger");
+                } finally {
+                    btn.disabled = false;
+                }
+            });
+        } catch (err) {
+            body.innerHTML = `<div class="alert alert-warning mb-0">${escapeHTML(err.message || "Could not load your bill.")}</div>`;
+        }
     }
 
     function openCustomerEditor() {
@@ -757,9 +1371,138 @@
         </section></div>`;
     }
 
+    function formatShareMoney(value, currency) {
+        try {
+            return new Intl.NumberFormat("en-IN", {
+                style: "currency",
+                currency: currency || "INR",
+                maximumFractionDigits: 2
+            }).format(Number(value || 0));
+        } catch (ignored) {
+            return `${currency || "INR"} ${Number(value || 0).toFixed(2)}`;
+        }
+    }
+
+    async function renderSplitInvitePage(splitToken) {
+        try {
+            const res = await publicQr.getSplitInvite(splitToken);
+            let inv = res.invite;
+            let markedThisShare = false;
+            document.title = `Split Bill | ${inv.restaurantName}`;
+            const logoUrl = resolveImageUrl(inv.logoPath);
+
+            function draw(lastMessage, settledNow) {
+                const cur = inv.currency;
+                const allSettled = Boolean(settledNow || inv.sessionClosed || inv.paidShares >= inv.splitCount);
+                app.innerHTML = `
+                    <div class="qr-public-wrap qr-welcome-wrap">
+                        <header class="qr-public-header">
+                            <div class="qr-public-brand">
+                                ${logoUrl
+                                    ? `<img class="qr-brand" style="object-fit:cover;padding:0;" src="${escapeHTML(logoUrl)}" alt="${escapeHTML(inv.restaurantName)}">`
+                                    : `<span class="qr-brand">${escapeHTML(initials(inv.restaurantName))}</span>`}
+                                <div class="qr-public-brand-copy">
+                                    <h1>${escapeHTML(inv.restaurantName)}</h1>
+                                    <div class="qr-public-context">${inv.tableNumber ? `Table ${escapeHTML(inv.tableNumber)}` : "Split Bill"} · Bill ${escapeHTML(inv.billNumber)}</div>
+                                </div>
+                            </div>
+                            <span class="dos-badge ${allSettled ? "dos-badge-success" : "dos-badge-warning"}">${inv.paidShares}/${inv.splitCount} paid</span>
+                        </header>
+                        <section class="dos-panel qr-welcome-card">
+                            <div class="qr-welcome-card-head">
+                                <div class="qr-welcome-icon"><i class="bi ${allSettled ? "bi-check-circle-fill text-success" : "bi-people-fill"}"></i></div>
+                                <div class="dos-page-kicker">${allSettled ? "Bill Settled" : "Split Bill Invite"}</div>
+                                <h2 class="h4 fw-bold mb-1">Your Share: ${formatShareMoney(inv.shareAmount, cur)}</h2>
+                                <p class="text-secondary text-center mb-3">
+                                    ${inv.hostName ? `Shared by <strong>${escapeHTML(inv.hostName)}</strong> · ` : ""}Split ${inv.splitCount} ways from ${formatShareMoney(inv.totalAmount, cur)}
+                                </p>
+                            </div>
+                            ${allSettled ? `
+                            <div class="alert alert-success small mb-0">
+                                <i class="bi bi-check-circle-fill me-1"></i>
+                                ${escapeHTML(lastMessage || `All ${inv.splitCount} shares have been stored! Bill ${inv.billNumber} is settled and ${inv.tableNumber ? `Table ${inv.tableNumber}` : "the table"} has been marked available.`)}
+                            </div>` : `
+                            <div class="mb-3">
+                                <label class="dos-label" for="splitGuestName">Your Name (optional)</label>
+                                <input type="text" id="splitGuestName" class="dos-field" maxlength="80" placeholder="e.g. Rahul">
+                            </div>
+                            <div class="qr-pay-grid mb-3">
+                                <button type="button" class="qr-pay-btn is-upi" id="splitPayUpiBtn">
+                                    <i class="bi bi-qr-code-scan"></i>
+                                    <span>Pay via UPI</span>
+                                </button>
+                                <button type="button" class="qr-pay-btn" id="splitPayCardBtn">
+                                    <i class="bi bi-credit-card"></i>
+                                    <span>Card</span>
+                                </button>
+                                <button type="button" class="qr-pay-btn" id="splitPayCashBtn">
+                                    <i class="bi bi-cash-coin"></i>
+                                    <span>Cash</span>
+                                </button>
+                            </div>
+                            <button type="button" class="dos-btn dos-btn-primary w-100" id="splitMarkPaidBtn" ${markedThisShare ? "disabled" : ""}>
+                                <i class="bi bi-check2-circle"></i> ${markedThisShare ? "Your Share Stored!" : "I've Paid My Share"}
+                            </button>
+                            <div id="splitPayMsgBox" class="${lastMessage ? "alert alert-success small mt-3 mb-0" : "mt-3 d-none"}">${lastMessage ? escapeHTML(lastMessage) : ""}</div>`}
+                        </section>
+                    </div>`;
+
+                const msgBox = document.getElementById("splitPayMsgBox");
+                const guestName = () => String(document.getElementById("splitGuestName")?.value || "").trim() || "Table guest";
+
+                document.getElementById("splitPayUpiBtn")?.addEventListener("click", () => {
+                    if (!inv.upiLink) {
+                        msgBox.className = "alert alert-warning small mt-3 mb-0";
+                        msgBox.textContent = "Restaurant UPI ID is not configured yet. Please choose Card or Cash.";
+                        return;
+                    }
+                    msgBox.className = "alert alert-info small mt-3 mb-0";
+                    msgBox.innerHTML = `Opening UPI app for <strong>${formatShareMoney(inv.shareAmount, cur)}</strong>… After paying, tap <strong>I've Paid My Share</strong> below to store it. <a href="${escapeHTML(inv.upiLink)}" class="fw-bold ms-1">Tap here if not opened</a>`;
+                    window.location.href = inv.upiLink;
+                });
+
+                async function handleAction(actionName, btn) {
+                    if (btn) btn.disabled = true;
+                    try {
+                        const out = await publicQr.actOnSplitInvite(inv.inviteToken, {
+                            action: actionName,
+                            guestName: guestName()
+                        });
+                        if (out.invite) inv = out.invite;
+                        window.DiningOSUI.toast(out.message || "Updated!", "success");
+                        if (actionName === "mark_paid") {
+                            markedThisShare = true;
+                            draw(out.message, Boolean(out.sessionClosed || out.tableReleased));
+                        } else {
+                            msgBox.className = "alert alert-success small mt-3 mb-0";
+                            msgBox.textContent = out.message || "Staff notified!";
+                        }
+                    } catch (err) {
+                        msgBox.className = "alert alert-danger small mt-3 mb-0";
+                        msgBox.textContent = err.message || "Action failed.";
+                        if (btn) btn.disabled = false;
+                    }
+                }
+
+                document.getElementById("splitPayCardBtn")?.addEventListener("click", e => handleAction("card", e.currentTarget));
+                document.getElementById("splitPayCashBtn")?.addEventListener("click", e => handleAction("cash", e.currentTarget));
+                document.getElementById("splitMarkPaidBtn")?.addEventListener("click", e => handleAction("mark_paid", e.currentTarget));
+            }
+            draw();
+        } catch (err) {
+            showError(err.message || "This split payment link has expired or is invalid.");
+        }
+    }
+
     async function init() {
         try {
-            token = new URLSearchParams(window.location.search).get("token") || "";
+            const params = new URLSearchParams(window.location.search);
+            const splitToken = params.get("split") || "";
+            if (splitToken) {
+                await renderSplitInvitePage(splitToken);
+                return;
+            }
+            token = params.get("token") || "";
             if (!token) {
                 showError("Scan a valid restaurant or table QR code to view the live menu.");
                 return;

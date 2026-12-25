@@ -4,9 +4,10 @@
     const links = [
         { label: "Dashboard", href: "dashboard.html", icon: "bi-grid", section: "Workspace", perm: "reports.view", roles: ["restaurant_admin"] },
         { label: "Point of Sale", href: "pos.html", icon: "bi-receipt", section: "Workspace", perm: "orders.manage", roles: ["restaurant_admin", "cashier"] },
-        { label: "Orders", href: "orders.html", icon: "bi-bag", section: "Workspace", perm: "orders.manage", roles: ["restaurant_admin", "cashier"] },
+        { label: "Waiter Order Pad", waiterLabel: "Take Order", href: "waiter.html", icon: "bi-tablet", section: "Workspace", perm: "orders.manage", roles: ["restaurant_admin", "cashier", "waiter"] },
+        { label: "Orders", href: "orders.html", icon: "bi-bag", section: "Workspace", perm: "orders.manage", roles: ["restaurant_admin", "cashier", "waiter"] },
         { label: "Kitchen", href: "kitchen.html", icon: "bi-fire", section: "Workspace", perm: "kitchen.manage", roles: ["restaurant_admin", "kitchen_staff"] },
-        { label: "Tables", href: "tables.html", icon: "bi-grid-3x3", section: "Workspace", perm: "tables.manage", roles: ["restaurant_admin", "cashier"] },
+        { label: "Tables", href: "tables.html", icon: "bi-grid-3x3", section: "Workspace", perm: "tables.manage", roles: ["restaurant_admin", "cashier", "waiter"] },
         { label: "QR Ordering", href: "qr-management.html", icon: "bi-qr-code", section: "Workspace", perm: "qr.manage", roles: ["restaurant_admin"] },
         { label: "Menu", href: "menu.html", icon: "bi-journal-text", section: "Management", perm: "menu.manage", roles: ["restaurant_admin"] },
         { label: "Categories", href: "categories.html", icon: "bi-tags", section: "Management", perm: "menu.manage", roles: ["restaurant_admin"] },
@@ -46,8 +47,9 @@
                 output += `<div class="dos-nav-section">${section}</div>`;
             }
             const active = activePage === link.href ? " is-active" : "";
+            const labelText = user?.role === "waiter" && link.waiterLabel ? link.waiterLabel : link.label;
             output += `<a class="dos-nav-link${active}" href="${link.href}">
-                <i class="bi ${link.icon}"></i><span>${link.label}</span>
+                <i class="bi ${link.icon}"></i><span>${labelText}</span>
             </a>`;
             return output;
         }).join("");
@@ -89,6 +91,7 @@
             super_admin: "super-admin.html",
             restaurant_admin: "dashboard.html",
             cashier: "pos.html",
+            waiter: "waiter.html",
             kitchen_staff: "kitchen.html"
         }[role] || "login.html";
     }

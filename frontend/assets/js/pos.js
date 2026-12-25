@@ -42,6 +42,12 @@
             || (Array.isArray(state.user?.permissions) && state.user.permissions.includes("billing.refund_void"));
     }
 
+    function canManageBilling() {
+        return state.user?.role === "restaurant_admin"
+            || state.user?.role === "cashier"
+            || (Array.isArray(state.user?.permissions) && state.user.permissions.includes("billing.manage"));
+    }
+
     async function loadBranches(activeBranchId) {
         try {
             const res = await repos.branches.list();
@@ -62,7 +68,7 @@
     async function initializePOS() {
         try {
             const auth = await repos.auth.me();
-            if (!auth.authenticated || !["restaurant_admin", "cashier"].includes(auth.user.role) || auth.user.restaurantId == null) {
+            if (!auth.authenticated || !["restaurant_admin", "cashier", "waiter"].includes(auth.user.role) || auth.user.restaurantId == null) {
                 window.location.href = "unauthorized.html";
                 return;
             }
@@ -71,6 +77,19 @@
                 return;
             }
             state.user = auth.user;
+            if (!canManageBilling()) {
+                document.title = "DiningOS | Waiter Order Pad";
+                if ($("posPageKicker")) $("posPageKicker").textContent = "Waiter Order Pad";
+                if ($("posMainTitle")) $("posMainTitle").textContent = "Take Table Order";
+                if ($("posWorkspaceBadge")) $("posWorkspaceBadge").textContent = "Waiter Mode";
+                $("collectPaymentNowBox")?.classList.add("d-none");
+                $("discountSection")?.classList.add("d-none");
+                const deliveryMode = document.querySelector('[data-order-type="delivery"]');
+                deliveryMode?.classList.add("d-none");
+                if ($("createOrderButton")) {
+                    $("createOrderButton").innerHTML = 'Send Order to Kitchen <i class="bi bi-arrow-right ms-1"></i>';
+                }
+            }
             window.DiningOSLayout.renderSidebar("dosSidebar", "pos.html", auth.user);
             window.DiningOSLayout.bindMobileToggle("dosSidebar", "dosMobileToggle");
             $("dosLogoutButton")?.addEventListener("click", async () => {
@@ -81,6 +100,15 @@
             });
 
             await Promise.all([refreshBootstrap(), loadBranches(auth.user.branchId)]);
+            ui.startWaiterCallListener({
+                user: auth.user,
+                onOpenTable: async (tableId) => {
+                    await refreshBootstrap();
+                    if (state.tables.some(t => String(t.id) === String(tableId))) {
+                        await selectTable(tableId);
+                    }
+                }
+            });
             renderCategories();
             renderMenu();
 
@@ -212,8 +240,8 @@
         $("sessionAddItemsFooter").classList.toggle("d-none", !activeSessionMode);
 
         const invoice = state.activeSessionData?.invoice;
-        const allowDiscountInSession = activeSessionMode && (!invoice || invoice.status === "unpaid");
-        $("discountSection").classList.toggle("d-none", activeSessionMode && !allowDiscountInSession);
+        const allowDiscountInSession = activeSessionMode && canManageBilling() && (!invoice || invoice.status === "unpaid");
+        $("discountSection").classList.toggle("d-none", !canManageBilling() || (activeSessionMode && !allowDiscountInSession));
 
         if (activeSessionMode) {
             const tbl = state.activeSessionData.table;
@@ -276,7 +304,11 @@
         const needsSync = Boolean(invoice && invoice.status === "unpaid" && summary.hasUnbilledOrders);
 
         let billControls = "";
-        if (!summary.billableOrderCount) {
+        if (!canManageBilling()) {
+            billControls = invoice
+                ? `<div class="d-flex justify-content-between align-items-center mb-1"><strong class="small">${ui.escapeHTML(invoice.invoiceNumber)}</strong>${ui.badge(invoice.status)}</div><div class="small text-secondary">Settlement is handled at the cashier desk.</div>`
+                : `<div class="small text-secondary">Orders sent to kitchen. Cashier generates the bill at checkout.</div>`;
+        } else if (!summary.billableOrderCount) {
             billControls = `
                 <div class="small text-secondary mb-2">No billable orders in session.</div>
                 <button type="button" class="dos-btn w-100" id="closeSessionBtn">Close Empty Session &amp; Free Table</button>`;
@@ -353,7 +385,10 @@
         $("recordSessionPayBtn")?.addEventListener("click", recordSessionPayment);
         $("closeSessionBtn")?.addEventListener("click", closeActiveSession);
         $("voidSessionInvBtn")?.addEventListener("click", voidSessionInvoice);
-        $("printSessionInvBtn")?.addEventListener("click", () => printConsolidatedInvoice(invoice));
+        $("printSessionInvBtn")?.addEventListener("click", () => {
+            ui.openSettlementModal?.(invoice, "cash");
+            printConsolidatedInvoice(invoice);
+        });
         $("activeSessionBillCard").querySelectorAll("[data-pos-refund]").forEach(btn => {
             btn.addEventListener("click", () => refundSessionPayment(btn.dataset.posRefund));
         });
@@ -483,6 +518,41 @@
             renderCart();
         } catch (error) {
             ui.toast(error.message, "danger");
+        }
+    }
+
+    async function moveActiveSessionTable() {
+        const ds = state.activeSessionData?.session;
+        const curTable = state.activeSessionData?.table;
+        if (!ds) return;
+        const free = state.tables.filter(t => t.status === "available" && String(t.id) !== String(ds.tableId));
+        if (!free.length) {
+            ui.toast("No available tables to move to right now.", "danger");
+            return;
+        }
+        const optionsList = free.map(t => `${t.tableNumber} (${t.capacity} seats)`).join(", ");
+        const chosen = await ui.promptDialog({
+            title: `Move Table ${curTable?.tableNumber || ""}`,
+            message: `Available tables: ${optionsList}`,
+            label: "Destination table number",
+            placeholder: free[0].tableNumber,
+            defaultValue: free[0].tableNumber,
+            required: true,
+            confirmLabel: "Move Table"
+        });
+        if (!chosen) return;
+        const dest = free.find(t => String(t.tableNumber).toLowerCase() === chosen.trim().toLowerCase());
+        if (!dest) {
+            ui.toast(`"${chosen}" is not an available table.`, "danger");
+            return;
+        }
+        try {
+            const res = await repos.pos.transferSession(ds.id, { targetTableId: dest.id });
+            ui.toast(res.message || `Moved to Table ${dest.tableNumber}.`, "success");
+            await refreshBootstrap();
+            await selectTable(dest.id);
+        } catch (err) {
+            ui.toast(err.message || "Could not move table.", "danger");
         }
     }
 
@@ -668,6 +738,20 @@
         $("serviceCharge").textContent = money(totals.serviceCharge);
         $("grandTotal").textContent = money(totals.total);
 
+        const floatingBar = $("posMobileFloatingCart");
+        if (floatingBar) {
+            const count = items.reduce((s, i) => s + Number(i.quantity || 0), 0);
+            const showFloating = count > 0;
+            floatingBar.classList.toggle("d-none", !showFloating);
+            document.body.classList.toggle("pos-has-floating-cart", showFloating);
+            if (showFloating) {
+                $("posFloatingCartSummary").textContent = `${count} ${count === 1 ? "item" : "items"} · ${money(totals.total)}`;
+                $("posFloatingCartHint").textContent = activeSessionMode
+                    ? "Tap to add items to table"
+                    : "Tap to review & send order";
+            }
+        }
+
         if (activeSessionMode) {
             const invoiceStatus = state.activeSessionData?.invoice?.status;
             const lockedForAdd = invoiceStatus === "paid" || invoiceStatus === "partially_paid";
@@ -794,7 +878,9 @@
             ui.toast(error.message, "danger");
         } finally {
             state.submitting = false;
-            $("createOrderButton").innerHTML = 'Create Order <i class="bi bi-arrow-right ms-1"></i>';
+            $("createOrderButton").innerHTML = canManageBilling()
+                ? 'Create Order <i class="bi bi-arrow-right ms-1"></i>'
+                : 'Send Order to Kitchen <i class="bi bi-arrow-right ms-1"></i>';
             renderCart();
         }
     }
@@ -853,6 +939,7 @@
         document.querySelectorAll("[data-order-type]").forEach(btn =>
             btn.addEventListener("click", () => setOrderType(btn.dataset.orderType)));
         $("tableSelect").addEventListener("change", e => selectTable(e.target.value));
+        $("posMoveTableBtn")?.addEventListener("click", moveActiveSessionTable);
         $("refreshSessionBtn")?.addEventListener("click", () => {
             if (state.selectedTableId) loadActiveTableSession(state.selectedTableId);
         });
@@ -873,6 +960,9 @@
         });
         $("createOrderButton").addEventListener("click", submitOrder);
         $("addToSessionButton").addEventListener("click", addItemsToActiveSession);
+        $("posFloatingCartBtn")?.addEventListener("click", () => {
+            $("posCartPanel")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
         setOrderType("dine_in");
     }
 

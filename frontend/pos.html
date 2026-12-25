@@ -96,9 +96,29 @@
             padding: 10px;
             background: #fafaf8;
         }
+        .pos-mobile-cart-bar { display: none; }
         @media (max-width: 1100px) {
             .pos-workspace { grid-template-columns: 1fr; }
             .cart-panel { position: static; }
+            body.pos-has-floating-cart .dos-content { padding-bottom: 92px; }
+            .pos-mobile-cart-bar {
+                position: fixed;
+                left: 12px;
+                right: 12px;
+                bottom: 14px;
+                z-index: 950;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 10px;
+                padding: 10px 14px;
+                border-radius: 12px;
+                background: #202220;
+                color: #fff;
+                box-shadow: 0 12px 28px rgba(20, 22, 20, 0.28);
+                border: 1px solid rgba(255, 255, 255, 0.1);
+            }
+            .pos-mobile-cart-bar.d-none { display: none !important; }
         }
         @media (max-width: 767px) {
             .menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -116,7 +136,7 @@
                 <i class="bi bi-list"></i>
             </button>
             <div>
-                <div class="dos-page-kicker mb-0">Point of Sale</div>
+                <div class="dos-page-kicker mb-0" id="posPageKicker">Point of Sale</div>
                 <div class="small fw-bold" id="restaurantName">Loading restaurant...</div>
             </div>
         </div>
@@ -137,8 +157,8 @@
         <div id="posContent" class="pos-workspace d-none">
             <section class="dos-panel">
                 <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h1 class="h6 fw-bold mb-0">Create Order</h1>
-                    <span class="dos-badge dos-badge-neutral">Live Menu</span>
+                    <h1 class="h6 fw-bold mb-0" id="posMainTitle">Create Order</h1>
+                    <span class="dos-badge dos-badge-neutral" id="posWorkspaceBadge">Live Menu</span>
                 </div>
 
                 <div class="order-mode mb-3">
@@ -185,7 +205,7 @@
                 <div class="menu-grid" id="menuGrid"></div>
             </section>
 
-            <aside class="dos-panel cart-panel">
+            <aside class="dos-panel cart-panel" id="posCartPanel">
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <div>
                         <h2 class="h6 fw-bold mb-0" id="cartPanelTitle">Current Order</h2>
@@ -202,9 +222,14 @@
                             <div class="small fw-bold" id="activeSessionBadge">Active Session</div>
                             <div class="small text-secondary" id="activeSessionGuest"></div>
                         </div>
-                        <button type="button" class="dos-btn btn-sm" id="refreshSessionBtn" title="Refresh table session">
-                            <i class="bi bi-arrow-clockwise"></i>
-                        </button>
+                        <div class="d-flex gap-1">
+                            <button type="button" class="dos-btn btn-sm" id="posMoveTableBtn" title="Move dining session to another table">
+                                <i class="bi bi-arrow-left-right"></i> Move
+                            </button>
+                            <button type="button" class="dos-btn btn-sm" id="refreshSessionBtn" title="Refresh table session">
+                                <i class="bi bi-arrow-clockwise"></i>
+                            </button>
+                        </div>
                     </div>
 
                     <div id="activeSessionOrdersList" class="session-orders-box mb-2"></div>
@@ -283,6 +308,16 @@
                     </button>
                 </div>
             </aside>
+        </div>
+        <div id="posMobileFloatingCart" class="pos-mobile-cart-bar d-none" role="region" aria-label="Mobile order summary">
+            <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-bag-check fs-5"></i>
+                <div style="line-height:1.2">
+                    <div class="fw-bold small" id="posFloatingCartSummary">0 items · ₹0.00</div>
+                    <div style="font-size:11px;color:#d0d3ce" id="posFloatingCartHint">Tap to review &amp; send</div>
+                </div>
+            </div>
+            <button type="button" id="posFloatingCartBtn" class="btn btn-light btn-sm fw-bold px-3">View Order <i class="bi bi-arrow-down-circle ms-1"></i></button>
         </div>
     </main>
 </div>

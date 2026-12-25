@@ -40,7 +40,7 @@
     async function initialize() {
         try {
             const auth = await repos.auth.me();
-            if (!auth.authenticated || !["restaurant_admin", "cashier"].includes(auth.user.role) || auth.user.restaurantId == null) {
+            if (!auth.authenticated || !["restaurant_admin", "cashier", "waiter"].includes(auth.user.role) || auth.user.restaurantId == null) {
                 window.location.href = "unauthorized.html";
                 return;
             }
@@ -59,6 +59,8 @@
             });
 
             await Promise.all([loadOrders(), loadBranches(auth.user.branchId)]);
+            ui.startWaiterCallListener({ user: auth.user });
+            window.addEventListener("dos:invoice-settled", loadOrders);
             const orderId = new URLSearchParams(window.location.search).get("id");
             if (orderId) await openOrderDetail(orderId);
         } catch (error) {
@@ -160,6 +162,10 @@
             `<div class="small text-secondary py-1 border-bottom">${ui.escapeHTML(h.oldStatus || "new")} → <strong>${ui.escapeHTML(h.newStatus)}</strong> · ${ui.escapeHTML(h.changedByName || "System")} · ${ui.escapeHTML(h.createdAt)}${h.note ? " · " + ui.escapeHTML(h.note) : ""}</div>`
         ).join("");
 
+        const canBill = window.__dosUser?.role === "restaurant_admin"
+            || window.__dosUser?.role === "cashier"
+            || (Array.isArray(window.__dosUser?.permissions) && window.__dosUser.permissions.includes("billing.manage"));
+
         const invoice = order.invoice
             ? `<div class="alert alert-light border d-flex justify-content-between align-items-center">
                     <div>
@@ -168,10 +174,16 @@
                         · ${ui.badge(order.invoice.status)}
                         · ${money(order.invoice.totalAmount, cur)}
                     </div>
-                    <button class="dos-btn" data-view-invoice="${order.invoice.id}">View &amp; Pay</button>
+                    <div class="d-flex gap-2">
+                        ${canBill ? `<button class="dos-btn" data-view-invoice="${order.invoice.id}">View &amp; Pay</button>` : ""}
+                        <button class="dos-btn dos-btn-primary" data-quick-print="${order.id}"><i class="bi bi-printer"></i> Print Bill</button>
+                    </div>
                </div>`
-            : (order.status !== "cancelled"
-                ? `<button class="dos-btn dos-btn-primary" data-create-invoice="${order.id}">${order.diningSessionId ? "Generate Consolidated Bill" : "Create Invoice"}</button>`
+            : (canBill && order.status !== "cancelled"
+                ? `<div class="d-flex gap-2 flex-wrap">
+                        <button class="dos-btn dos-btn-primary" data-create-invoice="${order.id}">${order.diningSessionId ? "Generate Consolidated Bill" : "Create Invoice"}</button>
+                        <button class="dos-btn" data-quick-print="${order.id}"><i class="bi bi-printer"></i> Print Bill</button>
+                   </div>`
                 : "");
 
         $("orderDetailBody").innerHTML = `
@@ -187,7 +199,7 @@
                         ${order.customerPhone ? " (" + ui.escapeHTML(order.customerPhone) + ")" : ""}
                     </div>
                     ${order.table && order.diningSessionStatus === "active"
-                        ? `<div class="mt-1"><a class="small fw-semibold text-decoration-none" href="pos.html?tableId=${order.table.id}"><i class="bi bi-calculator me-1"></i>Open Table in POS</a></div>`
+                        ? `<div class="mt-1"><a class="small fw-semibold text-decoration-none" href="${window.__dosUser?.role === "waiter" ? "waiter.html" : "pos.html"}?tableId=${order.table.id}"><i class="bi bi-calculator me-1"></i>${window.__dosUser?.role === "waiter" ? "Open Table in Waiter Pad" : "Open Table in POS"}</a></div>`
                         : ""}
                     ${order.deliveryAddress ? `<div class="small text-secondary mt-1">Delivery: ${ui.escapeHTML(order.deliveryAddress)}</div>` : ""}
                     ${order.notes ? `<div class="small text-secondary mt-1">Order note: ${ui.escapeHTML(order.notes)}</div>` : ""}
@@ -219,6 +231,8 @@
             btn.addEventListener("click", () => createInvoice(btn.dataset.createInvoice)));
         document.querySelectorAll("[data-view-invoice]").forEach(btn =>
             btn.addEventListener("click", () => openInvoice(btn.dataset.viewInvoice)));
+        document.querySelectorAll("[data-quick-print]").forEach(btn =>
+            btn.addEventListener("click", () => ui.printBillForNotification({ entityType: "order", entityId: Number(btn.dataset.quickPrint) })));
         document.querySelectorAll("[data-open-add-items]").forEach(btn =>
             btn.addEventListener("click", () => openAddItemsModal(btn.dataset.openAddItems)));
     }
@@ -365,7 +379,10 @@
                 </div>`;
 
             $("backToOrderBtn").addEventListener("click", () => openOrderDetail(invoice.orderId));
-            $("printInvoiceBtn").addEventListener("click", () => printInvoice(invoice, cur));
+            $("printInvoiceBtn").addEventListener("click", () => {
+                ui.openSettlementModal?.(invoice, "cash");
+                printInvoice(invoice, cur);
+            });
             document.querySelectorAll("[data-open-payment]").forEach(btn =>
                 btn.addEventListener("click", () => openPayment(btn.dataset.openPayment)));
             document.querySelectorAll("[data-refund-payment]").forEach(btn =>

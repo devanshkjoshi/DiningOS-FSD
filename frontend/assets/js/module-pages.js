@@ -12,6 +12,71 @@
 
     // ---------- KITCHEN DISPLAY SYSTEM ----------
     function initKitchen() {
+        const SOUND_KEY = "diningos_kds_sound";
+        let soundEnabled = window.localStorage.getItem(SOUND_KEY) !== "off";
+        let audioCtx = null;
+        let isFirstLoad = true;
+        const knownSignatures = new Map();
+        const highlightedOrderIds = new Set();
+
+        function ensureAudioContext() {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return null;
+            if (!audioCtx) audioCtx = new Ctx();
+            if (audioCtx.state === "suspended") {
+                audioCtx.resume().catch(() => {});
+            }
+            return audioCtx;
+        }
+
+        function updateSoundControls() {
+            const toggleBtn = document.getElementById("kitchenSoundToggle");
+            const unlockBanner = document.getElementById("kdsAudioUnlockBanner");
+            if (toggleBtn) {
+                toggleBtn.innerHTML = soundEnabled
+                    ? '<i class="bi bi-volume-up-fill text-success"></i> Sound On'
+                    : '<i class="bi bi-volume-mute"></i> Muted';
+                toggleBtn.setAttribute("aria-pressed", String(soundEnabled));
+            }
+            if (unlockBanner) {
+                const blocked = soundEnabled && (!audioCtx || audioCtx.state === "suspended");
+                unlockBanner.classList.toggle("d-none", !blocked);
+            }
+        }
+
+        function playOrderChime() {
+            if (!soundEnabled) return false;
+            const ctx = ensureAudioContext();
+            if (!ctx || ctx.state !== "running") {
+                updateSoundControls();
+                return false;
+            }
+            const now = ctx.currentTime;
+            const notes = [880, 1174.66, 1318.51];
+            notes.forEach((freq, idx) => {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = "triangle";
+                osc.frequency.setValueAtTime(freq, now + idx * 0.11);
+                gain.gain.setValueAtTime(0.0001, now + idx * 0.11);
+                gain.gain.exponentialRampToValueAtTime(0.22, now + idx * 0.11 + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.11 + 0.28);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(now + idx * 0.11);
+                osc.stop(now + idx * 0.11 + 0.3);
+            });
+            return true;
+        }
+
+        const unlockOnGesture = () => {
+            if (!soundEnabled) return;
+            ensureAudioContext();
+            setTimeout(updateSoundControls, 60);
+        };
+        document.addEventListener("pointerdown", unlockOnGesture, { passive: true });
+        document.addEventListener("keydown", unlockOnGesture, { passive: true });
+
         const content = document.getElementById("dosModuleContent");
         content.innerHTML = `
             <div class="dos-page-header">
@@ -21,36 +86,107 @@
                 </div>
                 <div class="dos-toolbar-actions">
                     <span class="dos-badge dos-badge-success" id="kdsLiveIndicator">Auto-refresh 8s</span>
+                    <button type="button" class="dos-btn" id="kitchenSoundToggle" title="Toggle new-order sound"></button>
                     <button type="button" class="dos-btn" id="kitchenRefresh">
                         <i class="bi bi-arrow-clockwise"></i>Refresh
                     </button>
                 </div>
             </div>
+            <div id="kdsAudioUnlockBanner" class="alert alert-warning d-flex justify-content-between align-items-center py-2 px-3 small mb-3 d-none">
+                <span><i class="bi bi-volume-up me-1"></i>Browser requires one click to enable Kitchen Display order alert chimes.</span>
+                <button type="button" class="dos-btn dos-btn-primary" id="kdsEnableSoundBtn" style="min-height:30px;padding:4px 10px;font-size:12px">Enable Sound</button>
+            </div>
             <div class="dos-kds-grid" id="kdsGrid">${ui.loadingMarkup("Loading kitchen queue...")}</div>`;
+
+        updateSoundControls();
+        document.getElementById("kdsEnableSoundBtn")?.addEventListener("click", () => {
+            soundEnabled = true;
+            window.localStorage.setItem(SOUND_KEY, "on");
+            ensureAudioContext();
+            setTimeout(() => {
+                playOrderChime();
+                updateSoundControls();
+            }, 60);
+        });
+        document.getElementById("kitchenSoundToggle")?.addEventListener("click", () => {
+            soundEnabled = !soundEnabled;
+            window.localStorage.setItem(SOUND_KEY, soundEnabled ? "on" : "off");
+            if (soundEnabled) {
+                ensureAudioContext();
+                setTimeout(() => {
+                    playOrderChime();
+                    updateSoundControls();
+                }, 60);
+            } else {
+                updateSoundControls();
+            }
+        });
+
+        function signatureFor(order) {
+            const items = order.items || [];
+            const qtySum = items.reduce((s, i) => s + Number(i.quantity || 0), 0);
+            const maxBatch = items.reduce((m, i) => Math.max(m, Number(i.kotBatch || 1)), 1);
+            return `${items.length}:${qtySum}:${maxBatch}`;
+        }
 
         async function load() {
             const grid = document.getElementById("kdsGrid");
-            if (!grid) return;
+            if (!grid) {
+                if (kitchenPollTimer) clearInterval(kitchenPollTimer);
+                return;
+            }
             try {
                 const result = await repos.kitchen.listActive();
                 const orders = result.orders || [];
+
+                const arrivedIds = [];
+                const nextMap = new Map();
+                for (const order of orders) {
+                    const id = String(order.id);
+                    const sig = signatureFor(order);
+                    nextMap.set(id, sig);
+                    if (!isFirstLoad) {
+                        const prev = knownSignatures.get(id);
+                        if (!prev || prev !== sig) {
+                            arrivedIds.push(id);
+                            highlightedOrderIds.add(id);
+                        }
+                    }
+                }
+                knownSignatures.clear();
+                for (const [k, v] of nextMap.entries()) knownSignatures.set(k, v);
+
+                if (isFirstLoad) {
+                    isFirstLoad = false;
+                } else if (arrivedIds.length > 0) {
+                    playOrderChime();
+                    ui.toast(
+                        arrivedIds.length === 1
+                            ? "New kitchen order arrived!"
+                            : `${arrivedIds.length} new kitchen updates arrived!`,
+                        "warning"
+                    );
+                }
+
                 if (!orders.length) {
                     grid.innerHTML = ui.emptyMarkup("The kitchen queue is clear.");
                     return;
                 }
                 grid.innerHTML = orders.map(order => {
                     const mins = Math.floor(Number(order.elapsedSeconds || 0) / 60);
+                    const isNew = highlightedOrderIds.has(String(order.id));
                     const priorityBadge = order.priority === "urgent"
                         ? '<span class="dos-badge dos-badge-danger">Delayed ' + mins + 'm</span>'
                         : order.priority === "high"
                             ? '<span class="dos-badge dos-badge-warning">' + mins + 'm</span>'
                             : '<span class="dos-badge dos-badge-neutral">' + mins + 'm</span>';
                     return `
-                        <article class="dos-card dos-ticket" data-status="${ui.escapeHTML(order.status)}">
+                        <article class="dos-card dos-ticket${isNew ? " dos-ticket-new" : ""}" data-status="${ui.escapeHTML(order.status)}">
                             <div class="d-flex justify-content-between align-items-start gap-2">
                                 <div>
                                     <div class="fw-bold">${ui.escapeHTML(order.orderNumber)}
                                         <span class="dos-badge dos-badge-neutral ms-1">${ui.escapeHTML(String(order.source || "pos").toUpperCase())}</span>
+                                        ${isNew ? '<span class="dos-badge dos-badge-warning ms-1">NEW</span>' : ""}
                                     </div>
                                     <div class="text-secondary small">
                                         ${ui.escapeHTML(String(order.orderType || "").replace(/_/g, " "))}
@@ -66,17 +202,29 @@
                             </div>
                             ${order.notes ? `<div class="alert alert-warning py-1 px-2 small mt-2 mb-0">${ui.escapeHTML(order.notes)}</div>` : ""}
                             <ul class="dos-ticket-list">
-                                ${(order.items || []).map(item => `
+                                ${(order.items || []).map(item => {
+                                    const st = item.kitchenStatus || order.status;
+                                    const nextAction = {
+                                        pending: ["preparing", "Prep"],
+                                        accepted: ["ready", "Ready"],
+                                        preparing: ["ready", "Ready"],
+                                        ready: ["completed", "Done"]
+                                    }[st] || null;
+                                    return `
                                     <li>
                                         <div>
                                             <span>${ui.escapeHTML(item.name)}</span>
                                             ${item.kotBatch > 1 ? `<span class="badge bg-info-subtle text-info-emphasis ms-1">Round #${item.kotBatch}</span>` : ""}
-                                            ${item.kitchenStatus && item.kitchenStatus !== order.status ? `<span class="ms-1">${ui.badge(item.kitchenStatus)}</span>` : ""}
+                                            <span class="ms-1">${ui.badge(st)}</span>
                                             ${(item.modifiers || []).length ? `<div class="text-secondary" style="font-size:11px">${item.modifiers.map(m => ui.escapeHTML(m.name)).join(", ")}</div>` : ""}
                                             ${item.notes ? `<div class="text-danger" style="font-size:11px">Note: ${ui.escapeHTML(item.notes)}</div>` : ""}
                                         </div>
-                                        <strong>×${item.quantity}</strong>
-                                    </li>`).join("")}
+                                        <div class="d-flex align-items-center gap-2">
+                                            <strong>×${item.quantity}</strong>
+                                            ${nextAction ? `<button type="button" class="dos-btn" style="min-height:26px;padding:2px 8px;font-size:11px" data-item-status="${nextAction[0]}" data-item-id="${item.id}" data-order-id="${order.id}">${nextAction[1]}</button>` : ""}
+                                        </div>
+                                    </li>`;
+                                }).join("")}
                             </ul>
                             <div class="d-flex gap-2">
                                 ${nextKitchenButtons(order)}
@@ -84,9 +232,30 @@
                         </article>`;
                 }).join("");
 
+                grid.querySelectorAll("[data-item-status]").forEach(btn => {
+                    btn.addEventListener("click", async () => {
+                        btn.disabled = true;
+                        highlightedOrderIds.delete(String(btn.dataset.orderId));
+                        try {
+                            await repos.kitchen.updateItemStatus(btn.dataset.itemId, btn.dataset.itemStatus);
+                            ui.toast(
+                                btn.dataset.itemStatus === "ready"
+                                    ? "Dish marked ready — waiter notified!"
+                                    : "Dish status updated.",
+                                "success"
+                            );
+                            await load();
+                        } catch (err) {
+                            ui.toast(err.message, "danger");
+                            btn.disabled = false;
+                        }
+                    });
+                });
+
                 grid.querySelectorAll("[data-kitchen-status]").forEach(btn => {
                     btn.addEventListener("click", async () => {
                         btn.disabled = true;
+                        highlightedOrderIds.delete(String(btn.dataset.orderId));
                         try {
                             await repos.kitchen.updateStatus(btn.dataset.orderId, btn.dataset.kitchenStatus);
                             ui.toast(
@@ -180,7 +349,9 @@
                     floor.innerHTML = ui.emptyMarkup("No tables match this status.");
                     return;
                 }
-                floor.innerHTML = tables.map(table => `
+                floor.innerHTML = tables.map(table => {
+                    const orderTarget = window.__dosUser?.role === "waiter" ? "waiter.html" : "pos.html";
+                    return `
                     <article class="dos-floor-table" data-status="${ui.escapeHTML(table.status)}">
                         <div class="d-flex justify-content-between align-items-start">
                             <strong>${ui.escapeHTML(table.tableNumber)}</strong>
@@ -196,11 +367,12 @@
                             </div>` : ""}
                         ${table.activeOrderNumber ? `<div class="small mt-1"><a href="orders.html?id=${table.activeOrderId}" class="text-decoration-none fw-semibold">${ui.escapeHTML(table.activeOrderNumber)}</a></div>` : ""}
                         <div class="d-flex gap-1 mt-2">
-                            ${(table.status === "occupied" || table.activeSessionId) ? `<a href="pos.html?tableId=${table.id}" class="dos-btn dos-btn-primary flex-fill" title="Open table session in POS"><i class="bi bi-calculator"></i> POS</a>` : ""}
+                            ${table.status !== "inactive" ? `<a href="${orderTarget}?tableId=${table.id}" class="dos-btn dos-btn-primary flex-fill" title="Take order for table"><i class="bi bi-plus-circle"></i> ${table.status === "occupied" ? "Add Order" : "Take Order"}</a>` : ""}
                             <button type="button" class="dos-btn flex-fill" data-edit-table="${table.id}"><i class="bi bi-pencil"></i></button>
                             <button type="button" class="dos-btn dos-btn-danger flex-fill" data-delete-table="${table.id}"><i class="bi bi-trash"></i></button>
                         </div>
-                    </article>`).join("");
+                    </article>`;
+                }).join("");
                 floor.querySelectorAll("[data-edit-table]").forEach(b => b.addEventListener("click", () => openModal(b.dataset.editTable)));
                 floor.querySelectorAll("[data-delete-table]").forEach(b => b.addEventListener("click", () => deleteTable(b.dataset.deleteTable)));
             } catch (err) {
@@ -813,6 +985,7 @@
                         <option value="">All roles</option>
                         <option value="restaurant_admin">Restaurant Admin</option>
                         <option value="cashier">Cashier</option>
+                        <option value="waiter">Waiter</option>
                         <option value="kitchen_staff">Kitchen Staff</option>
                     </select>
                 </div>
@@ -828,6 +1001,7 @@
                             <div class="col-md-6"><label class="dos-label">Phone</label><input class="dos-field" id="sPhone" maxlength="30"></div>
                             <div class="col-md-6"><label class="dos-label">Role *</label><select class="dos-select" id="sRole" required>
                                 <option value="cashier">Cashier</option>
+                                <option value="waiter">Waiter</option>
                                 <option value="kitchen_staff">Kitchen Staff</option>
                                 <option value="restaurant_admin">Restaurant Admin</option>
                             </select></div>
@@ -1114,6 +1288,7 @@
                                 <div class="col-md-4"><label class="dos-label">Tax rate (%)</label><input class="dos-field" id="setTaxRate" type="number" min="0" max="100" step="0.01" value="${s.taxRate}"></div>
                                 <div class="col-md-4"><label class="dos-label">Service charge (%)</label><input class="dos-field" id="setSvcRate" type="number" min="0" max="100" step="0.01" value="${s.serviceChargeRate}"></div>
                                 <div class="col-md-4"><label class="dos-label">Invoice prefix *</label><input class="dos-field" id="setPrefix" value="${ui.escapeHTML(s.invoicePrefix)}" required maxlength="20"></div>
+                                <div class="col-md-6"><label class="dos-label">UPI ID / VPA (for QR guest bill payment)</label><input class="dos-field" id="setUpiId" value="${ui.escapeHTML(s.upiId || "")}" placeholder="e.g. restaurant@upi" maxlength="120"></div>
                                 <div class="col-12"><label class="dos-label">Receipt footer</label><textarea class="dos-field" id="setFooter" rows="2">${ui.escapeHTML(s.receiptFooter)}</textarea></div>
                                 <div class="col-md-6"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="setAutoDeduct" ${s.autoDeductInventory ? "checked" : ""}><label class="form-check-label" for="setAutoDeduct">Auto-deduct recipe stock on orders</label></div></div>
                                 <div class="col-md-6"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="setQrOtp" ${s.requireQrOtp ? "checked" : ""}><label class="form-check-label" for="setQrOtp">Require OTP verification for QR customers</label></div></div>
@@ -1147,6 +1322,7 @@
                         taxRate: Number(document.getElementById("setTaxRate").value),
                         serviceChargeRate: Number(document.getElementById("setSvcRate").value),
                         invoicePrefix: document.getElementById("setPrefix").value.trim(),
+                        upiId: document.getElementById("setUpiId").value.trim(),
                         receiptFooter: document.getElementById("setFooter").value.trim(),
                         autoDeductInventory: document.getElementById("setAutoDeduct").checked,
                         requireQrOtp: document.getElementById("setQrOtp").checked
